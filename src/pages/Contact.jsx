@@ -4,6 +4,7 @@ import PageMeta from '../components/PageMeta.jsx'
 import ProfilePhoto from '../components/ProfilePhoto.jsx'
 import Reveal from '../components/Reveal.jsx'
 import useIsDesktop from '../hooks/useIsDesktop.js'
+import useIsPhone from '../hooks/useIsPhone.js'
 
 const DESKTOP_DRIFT_SCALE = 1.5
 
@@ -11,6 +12,8 @@ const DESKTOP_DRIFT_SCALE = 1.5
 // frontend te staan (vergelijkbaar met een reCAPTCHA site-key), dat is hoe Web3Forms werkt.
 const WEB3FORMS_ACCESS_KEY = '99295064-99ea-4452-ba12-5a4f4f77f968'
 const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit'
+const PHONE_NUMBER = '+31 6 84 02 20 92'
+const PHONE_HREF = 'tel:+31684022092'
 const MAIL_SUBJECT = 'Nieuw bericht via evolvemobility.nl'
 // Extra, onzichtbare bot-check naast de honeypot: een bot vult een formulier vrijwel
 // direct in, een echt persoon heeft daar altijd even voor nodig.
@@ -34,6 +37,7 @@ function Contact() {
   const [phonePreference, setPhonePreference] = useState('')
   const prefersReducedMotion = useReducedMotion()
   const isDesktop = useIsDesktop()
+  const isPhone = useIsPhone()
   const xScale = isDesktop ? DESKTOP_DRIFT_SCALE : 1
   const formShownAtRef = useRef(Date.now())
 
@@ -130,9 +134,18 @@ function Contact() {
               hieronder in. Ik neem dan zo snel mogelijk contact met u op.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4 sm:justify-start">
-              <div className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-700">
-                [telefoonnummer]
-              </div>
+              {isPhone ? (
+                <a
+                  href={PHONE_HREF}
+                  className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-700 transition-colors duration-200 ease-premium hover:border-flare-300 hover:text-flare-700"
+                >
+                  {PHONE_NUMBER}
+                </a>
+              ) : (
+                <div className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-700">
+                  {PHONE_NUMBER}
+                </div>
+              )}
               <a
                 href="mailto:info@evolvemobility.nl"
                 className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-700 transition-colors duration-200 ease-premium hover:border-flare-300 hover:text-flare-700"

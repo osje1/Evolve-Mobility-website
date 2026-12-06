@@ -4,7 +4,7 @@
 
 - [x] Fase 0: verkenning en plan (akkoord van Oscar)
 - [x] Fase 1: databaseschema, migraties, seed, testdatabase
-- [ ] Fase 2: slotberekening en validatie
+- [x] Fase 2: slotberekening en validatie
 - [ ] Fase 3: publieke API en klantpagina's
 - [ ] Fase 4: e-mails
 - [ ] Fase 5: beheerlogin
@@ -23,6 +23,18 @@ Getest:
 - `tests/unit/accessCode.test.js`: codes willekeurig, 24 tekens, URL veilig; versleutelen en ontsleutelen; andere sleutel of gemanipuleerde waarde faalt.
 - `tests/api/schema.test.js` (tegen `evolve_test`): seed en idempotentie, unieke slotindex (dubbel boeken geweigerd, slot vrij na afwijzen of annuleren), statuscontrole, een dag per datum, merknamen hoofdletterongevoelig, DATE en TIME komen als tekst terug.
 - Handmatig: DATE en TIME ook als tekst bij een proces in tijdzone America/Los_Angeles.
+
+## Fase 2
+
+Klaar:
+- `shared/slots.js`: sloten per dag (pauze aan of uit, configuratie in `shared/config.js`), vrije sloten (uitgeschakeld, bezet, 24 uursgrens), boekvenster van 90 dagen.
+- `shared/time.js`: Amsterdamse tijd, datumrekenen op tekst (geen UTC verschuiving), Nederlandse datumweergave.
+- `shared/validation.js`: zod schema voor de boeking, normalisatie en controle van kenteken, mobiel nummer, postcode en e-mail, met de foutteksten.
+
+Getest (50 unit tests, alle groen):
+- Sloten met pauze aan en uit, uitgeschakelde sloten, bezette sloten per status, exact 24 uur en 1 minuut minder, de dag van de overgang naar zomertijd (23 uur) en wintertijd (25 uur), het 90 dagen venster.
+- Tijdzone: omrekening winter en zomer, middernacht in Amsterdam tegenover UTC, datumrekenen rond de overgangen, dezelfde uitkomsten met de procestijdzone op UTC, Los Angeles, Kiritimati en Tokio.
+- Validatie: alle varianten van 06, +316 en 00316, vaste nummers met de juiste melding, kentekens en hun opmaak, postcodes, e-mail, te lange invoer, verkeerde types.
 
 ## Wacht op Oscar
 

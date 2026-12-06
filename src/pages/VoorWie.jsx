@@ -41,7 +41,7 @@ function VoorWie() {
       />
 
       <Hero
-        tone="dark"
+        tone="light"
         title="Eén organisatie, meerdere doelgroepen."
         subtitle="Wij ondersteunen iedereen die te maken heeft met elektrisch rijden, van individuele bestuurders en landelijke dealerorganisaties tot automotive-evenementen."
       />

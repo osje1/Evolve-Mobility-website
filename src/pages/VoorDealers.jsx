@@ -87,13 +87,13 @@ function VoorDealers() {
       />
 
       <Hero
-        tone="dark"
+        tone="light"
         eyebrow="Voor dealers"
         title="U levert de auto aan de klant af. Wij zorgen dat uw klant ermee overweg kan."
         subtitle="Moderne elektrische auto's beschikken over tientallen veiligheids-, assistentie- en comfortsystemen. Dat roept bij veel klanten vragen op. Wij zorgen ervoor dat deze vragen beantwoord worden en klanten alle functies begrijpen en kunnen toepassen, zodat ze optimaal gebruik kunnen maken van hun nieuwe auto."
       >
-        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-3 text-sm font-medium text-white backdrop-blur-sm">
-          <Sparkles className="h-4 w-4 text-flare-400" strokeWidth={2} />
+        <div className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-700">
+          <Sparkles className="h-4 w-4 text-flare-600" strokeWidth={2} />
           Bijna elke klant leert iets nieuws tijdens de training
         </div>
         <Button to="/contact" variant="primary">

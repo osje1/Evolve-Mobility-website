@@ -64,14 +64,14 @@ function Home() {
       />
 
       <Hero
-        tone="dark"
+        tone="light"
         title="Elektrisch rijden begint met begrijpen wat de auto kan."
         subtitle="Moderne elektrische auto's zitten vol slimme technologie, veiligheidssystemen en nieuwe functies. Wij zorgen ervoor dat bestuurders weten wat hun auto kan en hoe ze er optimaal gebruik van maken."
       >
         <Button to="/voor-dealers" variant="primary">
           Voor dealers
         </Button>
-        <Button to="/voor-particulieren" variant="ghostOnDark">
+        <Button to="/voor-particulieren" variant="secondary">
           Voor particulieren
         </Button>
       </Hero>
@@ -138,9 +138,10 @@ function Home() {
         </div>
       </section>
 
-      <section className="bg-ink-50 px-6 py-24 lg:px-10 lg:py-32">
+      <section className="border-t border-ink-800 bg-ink-950 px-6 py-24 lg:px-10 lg:py-32">
         <div className="mx-auto max-w-7xl">
           <SectionHeading
+            tone="dark"
             title="Onze uitgangspunten"
             description="Iedere training bouwt voort op dezelfde uitgangspunten, ongeacht het merk of model."
             align="center"
@@ -148,24 +149,24 @@ function Home() {
           />
           <div className="mt-14 grid gap-6 md:grid-cols-3">
             {pijlers.map((pijler, index) => (
-              <TextCard key={pijler.title} {...pijler} delay={index * 0.1} />
+              <TextCard key={pijler.title} {...pijler} tone="dark" delay={index * 0.1} />
             ))}
           </div>
         </div>
       </section>
 
-      <section className="bg-white px-6 py-24 lg:px-10 lg:py-32">
+      <section className="border-t border-ink-800 bg-ink-950 px-6 py-24 lg:px-10 lg:py-32">
         <div className="mx-auto max-w-7xl">
-          <SectionHeading eyebrow="Onze diensten" title="Meer dan alleen gebruikerstrainingen" />
+          <SectionHeading tone="dark" eyebrow="Onze diensten" title="Meer dan alleen gebruikerstrainingen" />
           <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {diensten.map((dienst, index) => (
               <Reveal key={dienst.title} delay={index * 0.08} className="h-full">
                 <TiltCard className="h-full">
                   <Link
                     to={dienst.to}
-                    className="flex h-full flex-col justify-between rounded-2xl border border-ink-100 bg-ink-50 p-7 shadow-base transition-shadow duration-300 ease-premium hover:shadow-raised"
+                    className="flex h-full flex-col justify-between rounded-2xl border border-white/10 bg-white/5 p-7 shadow-base backdrop-blur-sm transition-shadow duration-300 ease-premium hover:shadow-raised"
                   >
-                    <p className="font-heading text-base font-semibold text-ink-950">{dienst.title}</p>
+                    <p className="font-heading text-base font-semibold text-white">{dienst.title}</p>
                   </Link>
                 </TiltCard>
               </Reveal>

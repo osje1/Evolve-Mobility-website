@@ -53,22 +53,29 @@ function BookingPage() {
     }
   }, [base])
 
+  // setSearchParams changes identity on every URL change in React Router 6. Keeping it in a ref keeps
+  // loadDay stable, so moving from step 2 to step 3 does not reload the day (which would briefly
+  // unmount the form and lose focus).
+  const setSearchParamsRef = useRef(setSearchParams)
+  setSearchParamsRef.current = setSearchParams
+
   const loadDay = useCallback(
     async (targetDate) => {
-      setDay({ status: 'loading', date: targetDate })
+      // Keep showing the current data while refreshing the same day.
+      setDay((current) => (current.status === 'ready' && current.date === targetDate ? current : { status: 'loading', date: targetDate }))
       try {
         setDay({ status: 'ready', date: targetDate, data: await api(`${base}/dagen/${targetDate}`) })
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           setNotice({ tone: 'warning', text: 'Deze datum is niet meer beschikbaar. Kies een andere datum.' })
-          setSearchParams({}, { replace: true })
+          setSearchParamsRef.current({}, { replace: true })
           loadCalendar()
         } else {
           setDay({ status: 'error', date: targetDate })
         }
       }
     },
-    [base, loadCalendar, setSearchParams],
+    [base, loadCalendar],
   )
 
   useEffect(() => {

@@ -22,6 +22,10 @@ async function setup(db, { brands = ['Ford'], days = [7] } = {}) {
 test('complete booking from link to confirmation', async ({ page, db }) => {
   const { code, dates, location, dealer } = await setup(db)
   const [date] = dates
+  const dayRequests = []
+  page.on('request', (request) => {
+    if (request.url().includes('/dagen/')) dayRequests.push(request.url())
+  })
 
   await page.goto(`/datuminplannen/${code}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Training Elektrisch rijden voor klanten van Gomes')
@@ -38,6 +42,8 @@ test('complete booking from link to confirmation', async ({ page, db }) => {
 
   await page.getByRole('button', { name: '10:15 tot 11:30' }).click()
   await expect(page.getByText('Stap 3 van 3: Gegevens')).toBeVisible()
+  // Moving from step 2 to step 3 must not reload the day (that would flash a loading state).
+  expect(dayRequests).toHaveLength(1)
   // Single brand dealer: no brand field.
   await expect(page.getByLabel('Merk', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Vul hier uw mobiele telefoonnummer in. Mocht er onverhoopt iets veranderen in de reservering, dan laten we u dat zo snel mogelijk weten.')).toBeVisible()

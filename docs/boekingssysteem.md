@@ -31,10 +31,22 @@ Dit document beschrijft hoe het reserveersysteem werkt, hoe je het lokaal draait
 - Na een wijziging in `server/db/schema.js`: `npm run db:generate` maakt een nieuw migratiebestand.
 - Tests gebruiken de aparte database `evolve_test` op dezelfde Neon server. `npm run db:test-reset` maakt die leeg en migreert hem opnieuw. De testcode weigert te draaien op een database met een andere naam.
 
+## Lokaal draaien
+
+1. `npm run dev:api` start de API op poort 3001 met de database uit `.env.local`. Mails worden niet verstuurd maar als JSON opgeslagen in `.mail-outbox/`.
+2. `npm run dev` start de site op http://localhost:5173 en stuurt `/api` door naar de API.
+3. Open `http://localhost:5173/datuminplannen/<toegangscode>` of `http://localhost:5173/beheer`.
+
+Let op: lokaal werk je dan met de echte database `neondb`. Gebruik voor proefwerk liever de testdatabase: `node scripts/dev-api.mjs --test`.
+
+Als alternatief bootst `npx vercel dev` Vercel zo precies mogelijk na (rewrites, headers, functie).
+
 ## Testen
 
 - `npm test` draait alles: unit tests, API tests tegen de testdatabase en end-to-end tests met Playwright.
 - `npm run test:unit`, `npm run test:api` en `npm run test:e2e` draaien de onderdelen los.
+- De end-to-end tests starten zelf een API op poort 3101 (testdatabase) en Vite op poort 5174, en stoppen die na afloop. Ze draaien op 375 pixels breed (mobiel, touch) en 1440 pixels (desktop). Een foutmelding in de browserconsole laat een test falen, tenzij die test de melding verwacht.
+- Screenshots voor een visuele controle: `SCREENSHOTS=1 npx playwright test screens --project desktop`, resultaat in `screenshots/`.
 
 ## Gemaakte keuzes
 
@@ -48,3 +60,14 @@ Dit document beschrijft hoe het reserveersysteem werkt, hoe je het lokaal draait
 - **Uitgeschakelde sloten** worden per dag opgeslagen als starttijden (`'13:15'`).
 - **Vitest 3** in plaats van de nieuwste versie, omdat de site op Vite 5 draait en die niet wordt geupgraded.
 - **Migraties draaien niet automatisch** bij een build, maar met `npm run db:migrate`. Zo verandert een preview deploy nooit ongemerkt de gedeelde database.
+- **Een Vercel functie voor de hele API** (`api/router.js`), met een eigen kleine router in `server/app.js`. Vercel Hobby staat maximaal 12 functies toe en het aantal routes is groter. `vercel.json` herschrijft `/api/*` naar `/api/router?__route=...`. De handlers gebruiken de standaard `Request` en `Response`, zodat de API tests ze direct kunnen aanroepen.
+- **Lokaal een eigen kleine API server** (`scripts/dev-api.mjs`) met precies dezelfde handler, in plaats van alleen `vercel dev`. Dat is sneller, werkt zonder Vercel login en is betrouwbaar in geautomatiseerde tests.
+- **Stappen van de klantflow staan in de URL** (`?datum=...&tijd=...`), zodat de terugknop van de browser werkt. De ingevulde gegevens blijven in de pagina bewaard bij heen en weer gaan en bij een slot dat tussendoor bezet raakt.
+- **Op smalle schermen een lijst in plaats van een maandkalender.** Op een telefoon passen lange plaatsnamen (zoals Alphen aan den Rijn) niet in een kalendercel en zijn de tikdoelen te klein.
+- **Dagen zonder enig boekbaar slot (alles uitgeschakeld of binnen 24 uur) worden niet getoond.** Alleen dagen die vol zijn door boekingen tonen "vol".
+- **Foute of ingetrokken toegangscode:** de API geeft een 404 en de pagina toont "Pagina niet gevonden". De HTML zelf komt als 200 terug (single page app), maar onbekend, onjuist en gedeactiveerd zijn niet van elkaar te onderscheiden.
+- **Honeypot gevuld:** de API antwoordt met een algemene foutmelding (400) en slaat niets op.
+- **Ratelimit telt elke boekpoging**, ook met een foute code, en gebruikt een gehasht IP adres.
+- **Primaire knoppen in flare-700** (`#B53D0F`) in plaats van het flare-500 van de site, voor voldoende contrast met witte tekst (5,8:1). Akkoord van Oscar.
+- **Focus naar de kop van elke nieuwe stap**, met `useLayoutEffect` zodat de focus nooit terugspringt nadat de gebruiker al verder is gegaan.
+- **Geen framer-motion op de klantpagina's**: alleen CSS overgangen op `transform`, zodat de pagina licht blijft en onder een strikte Content Security Policy werkt.

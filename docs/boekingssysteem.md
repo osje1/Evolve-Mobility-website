@@ -76,3 +76,8 @@ Als alternatief bootst `npx vercel dev` Vercel zo precies mogelijk na (rewrites,
 - **Mailtransport lokaal standaard `file`**: lokaal ontwikkelen of testen verstuurt nooit per ongeluk echte mails. Op Vercel is het standaard `resend`.
 - **Agendabijlage met `METHOD:PUBLISH`** (geen uitnodiging), zodat agenda's geen "accepteren of weigeren" vragen en er geen antwoordmail naar de afzender gaat.
 - **Testmails**: `node scripts/send-test-mails.mjs [logo-url]` stuurt van elk type een voorbeeld naar info@evolvemobility.nl en weigert andere adressen.
+- **Inloglink opent een pagina met een knop**, en het token wordt pas bij die klik (POST) gebruikt. Mailbeveiliging zoals Outlook Safe Links opent links vooraf; als een gewone GET het token al verbruikte, werkte de link daarna niet meer.
+- **Token in het fragment (`#token=...`)**: komt niet in serverlogs of in de Referer header.
+- **Sessiecookie alleen voor `/api/beheer`** (Path), zodat de cookie nergens anders heen gaat.
+- **Origin controle op wijzigende dashboardverzoeken**, naast SameSite=Lax. Lokaal staat `changeOrigin` van de Vite proxy daarom uit, zodat de Host header net als op Vercel ongewijzigd aankomt.
+- **Dashboardroutes standaard dicht**: zonder sessie geeft elk `/api/beheer` pad 401, behalve inloggen, bevestigen en uitloggen.

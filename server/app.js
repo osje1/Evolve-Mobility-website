@@ -1,10 +1,14 @@
 // The whole API as one function: (Request) => Response. Used by the Vercel function, the local
 // development server and the API tests.
 import { createDb } from './db/client.js'
-import { HttpError, json, notFound } from './http.js'
+import { HttpError, json, notFound, parseCookies } from './http.js'
 import { logError } from './lib/log.js'
 import { publicRoutes } from './routes/public.js'
 import { sendNewBookingMails } from './services/notifications.js'
+import { authRoutes } from './routes/auth.js'
+import { adminRoutes } from './routes/admin.js'
+import { findSession } from './services/auth.js'
+import { SESSION_COOKIE } from '../shared/config.js'
 
 const ROUTE_PARAM = '__route'
 
@@ -15,8 +19,25 @@ function routePath(url) {
   return url.pathname.replace(/\/+$/, '') || '/'
 }
 
+const ADMIN_PREFIX = '/api/beheer'
+const UNAUTHORIZED = { error: 'unauthorized', message: 'U bent niet ingelogd.' }
+const FORBIDDEN_ORIGIN = { error: 'forbidden', message: 'Verzoek geweigerd.' }
+
+// Mutating dashboard requests must come from the dashboard itself (protection against cross site requests,
+// on top of the SameSite cookie). The Origin header is always sent by browsers on POST, PUT, PATCH, DELETE.
+function sameOrigin(request) {
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  if (!origin || !host) return false
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
 export function createApp(options = {}) {
-  const routes = [...publicRoutes, ...(options.extraRoutes ?? [])]
+  const routes = [...publicRoutes, ...authRoutes, ...adminRoutes, ...(options.extraRoutes ?? [])]
   const ctx = {
     now: options.now ?? (() => new Date()),
     connectionString: options.connectionString,
@@ -28,26 +49,41 @@ export function createApp(options = {}) {
   return async function handle(request) {
     const url = new URL(request.url)
     const path = routePath(url)
+    const isAdminPath = path === ADMIN_PREFIX || path.startsWith(`${ADMIN_PREFIX}/`)
+    if (isAdminPath && !['GET', 'HEAD'].includes(request.method) && !sameOrigin(request)) {
+      return json(403, FORBIDDEN_ORIGIN)
+    }
+
     const candidates = routes
       .map((route) => ({ route, match: route.pattern.exec(path) }))
       .filter((candidate) => candidate.match)
-    if (candidates.length === 0) return notFound()
     const found = candidates.find((candidate) => candidate.route.method === request.method)
-    if (!found) return json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
-
-    let params
-    try {
-      params = found.match.slice(1).map(decodeURIComponent)
-    } catch {
-      return notFound()
+    // Dashboard routes are closed by default: without a session every /api/beheer path answers 401,
+    // also unknown ones, unless a route is explicitly marked public (login, logout).
+    const needsSession = isAdminPath && !found?.route.public
+    if (!needsSession && !found) {
+      return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
     }
 
     const { db, close } = createDb(ctx.connectionString)
     try {
+      if (needsSession) {
+        const session = await findSession(db, parseCookies(request)[SESSION_COOKIE], ctx.now())
+        if (!session) return json(401, UNAUTHORIZED)
+        if (!found) {
+          return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
+        }
+      }
+      let params
+      try {
+        params = found.match.slice(1).map(decodeURIComponent)
+      } catch {
+        return notFound()
+      }
       return await found.route.handler({ request, url, params, db, ctx })
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, error.body)
-      logError(`${request.method} ${found.route.pattern}`, error)
+      logError(`${request.method} ${found?.route.pattern}`, error)
       return json(500, { error: 'server_error', message: 'Er ging iets mis. Probeer het later opnieuw.' })
     } finally {
       await close().catch(() => {})

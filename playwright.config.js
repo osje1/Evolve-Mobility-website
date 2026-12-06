@@ -33,7 +33,7 @@ export default defineConfig({
     {
       command: 'node scripts/dev-api.mjs --test',
       url: `http://localhost:${API_PORT}/api/gezondheid`,
-      env: { API_PORT, MAIL_OUTBOX_DIR: '.mail-outbox/e2e' },
+      env: { API_PORT, MAIL_OUTBOX_DIR: '.mail-outbox/e2e', APP_BASE_URL: `http://localhost:${WEB_PORT}` },
       reuseExistingServer: false,
       timeout: 60000,
     },

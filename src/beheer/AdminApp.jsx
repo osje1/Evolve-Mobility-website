@@ -1,8 +1,73 @@
-import NotFoundPage from '../booking/NotFoundPage.jsx'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import LoginPage from './LoginPage.jsx'
+import AdminLayout from './AdminLayout.jsx'
+import { api, ApiError } from '../lib/apiClient.js'
 
-// Placeholder until phase 6 builds the dashboard.
+const ReviewPage = lazy(() => import('./ReviewPage.jsx'))
+const OverviewPage = lazy(() => import('./OverviewPage.jsx'))
+const AvailabilityPage = lazy(() => import('./AvailabilityPage.jsx'))
+const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
+const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
+const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
+const DealersPage = lazy(() => import('./DealersPage.jsx'))
+const CleanupPage = lazy(() => import('./CleanupPage.jsx'))
+
+// Checks the session once; without one the user goes to the login page and returns afterwards.
+function RequireSession({ children }) {
+  const location = useLocation()
+  const [status, setStatus] = useState('checking')
+
+  useEffect(() => {
+    let cancelled = false
+    api('/api/beheer/sessie')
+      .then(() => !cancelled && setStatus('ok'))
+      .catch((error) => {
+        if (cancelled) return
+        if (error instanceof ApiError && error.status === 401) {
+          const back = location.pathname + location.search
+          window.location.replace(`/beheer/inloggen?terug=${encodeURIComponent(back)}`)
+        } else {
+          setStatus('error')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+    // Only on first load; later 401s are handled per request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (status === 'checking') return null
+  if (status === 'error') {
+    return <p className="p-8 text-center text-ink-700">Het dashboard kon niet worden geladen. Vernieuw de pagina.</p>
+  }
+  return children
+}
+
 function AdminApp() {
-  return <NotFoundPage />
+  return (
+    <Routes>
+      <Route path="inloggen" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireSession>
+            <AdminLayout />
+          </RequireSession>
+        }
+      >
+        <Route index element={<Suspense fallback={null}><ReviewPage /></Suspense>} />
+        <Route path="overzicht" element={<Suspense fallback={null}><OverviewPage /></Suspense>} />
+        <Route path="beschikbaarheid" element={<Suspense fallback={null}><AvailabilityPage /></Suspense>} />
+        <Route path="boekingen" element={<Suspense fallback={null}><BookingsPage /></Suspense>} />
+        <Route path="boekingen/:id" element={<Suspense fallback={null}><BookingDetailPage /></Suspense>} />
+        <Route path="dagplanning/:date" element={<Suspense fallback={null}><DayPlanPage /></Suspense>} />
+        <Route path="dealers" element={<Suspense fallback={null}><DealersPage /></Suspense>} />
+        <Route path="opruimen" element={<Suspense fallback={null}><CleanupPage /></Suspense>} />
+        <Route path="*" element={<p className="text-ink-700">Pagina niet gevonden.</p>} />
+      </Route>
+    </Routes>
+  )
 }
 
 export default AdminApp

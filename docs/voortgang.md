@@ -7,7 +7,7 @@
 - [x] Fase 2: slotberekening en validatie
 - [x] Fase 3: publieke API en klantpagina's
 - [x] Fase 4: e-mails
-- [ ] Fase 5: beheerlogin
+- [x] Fase 5: beheerlogin
 - [ ] Fase 6: dashboard
 - [ ] Fase 7: eindcontrole
 
@@ -64,6 +64,21 @@ Getest:
 - API tests: na boeken twee mails met de juiste ontvanger, afzender, reply-to en bijlage; mislukte mails worden vastgelegd en de boeking blijft staan; opnieuw versturen werkt; ontbrekend `ADMIN_EMAIL` breekt niets.
 - Echt verstuurd via Resend op 7 december 2026: van elk type een testmail naar info@evolvemobility.nl (onderwerp begint met "[Test]", fictieve klantgegevens). Resend accepteerde alle vijf. Of ze goed binnenkomen en er goed uitzien in de mailbox kon ik niet zelf zien.
 - De HTML zelf bekeken in de browser op 375 en 700 pixels (screenshots `screenshots/mail-*.png`).
+
+## Fase 5
+
+Klaar:
+- Inloggen op `/beheer` met een link per e-mail: alleen `ADMIN_EMAIL` krijgt een link, de pagina toont altijd "Als dit adres bekend is, is er een inloglink verstuurd."
+- Link 15 minuten geldig en eenmalig, token alleen gehasht opgeslagen. De link opent een pagina met een knop "Inloggen" (zodat virusscanners in mailprogramma's de link niet kunnen opgebruiken). Het token staat achter `#`, dus niet in serverlogs.
+- Sessiecookie `em_beheer`: httpOnly, Secure, SameSite=Lax, 30 dagen, alleen meegestuurd naar `/api/beheer`. Uitlogknop.
+- Ratelimits: 5 inloglinks per uur per IP en per adres; 20 bevestigpogingen per uur per IP.
+- Alle `/api/beheer/*` routes vereisen een sessie (standaard dicht, ook onbekende paden). Wijzigende verzoeken moeten van dezelfde herkomst komen (Origin controle).
+- Na inloggen terug naar de pagina waar je naartoe wilde (bijvoorbeeld de link uit de melding van een nieuwe boeking).
+
+Getest:
+- 11 API tests: link alleen voor het beheeradres (ook met hoofdletters en spaties), gelijke melding voor onbekende adressen, veilig terugpad, ratelimit per IP en per adres, cookie eigenschappen, eenmalig gebruik, verlopen na 15 minuten, verzonnen tokens, sessie verloopt na 30 dagen, uitloggen, 401 op 29 beheerroutes zonder of met een ongeldige sessie, 403 bij een andere herkomst.
+- 2 end to end tests (mobiel en desktop): volledige inlogflow via de mail, terug naar de gevraagde pagina, token weg uit de adresbalk, sessie blijft na herladen, link werkt geen tweede keer, uitloggen; onbekend adres krijgt dezelfde melding en geen mail.
+- Gevonden en opgelost: een inloglink die in hetzelfde tabblad als de inlogpagina werd geopend, deed niets (alleen het deel na `#` veranderde).
 
 ## Wacht op Oscar
 

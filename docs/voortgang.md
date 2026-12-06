@@ -6,7 +6,7 @@
 - [x] Fase 1: databaseschema, migraties, seed, testdatabase
 - [x] Fase 2: slotberekening en validatie
 - [x] Fase 3: publieke API en klantpagina's
-- [ ] Fase 4: e-mails
+- [x] Fase 4: e-mails
 - [ ] Fase 5: beheerlogin
 - [ ] Fase 6: dashboard
 - [ ] Fase 7: eindcontrole
@@ -51,6 +51,23 @@ Getest:
 
 Nog niet getest: echte Vercel omgeving (rewrites en headers in `vercel.json`). Dat volgt in fase 7.
 
+## Fase 4
+
+Klaar:
+- Mailmodule (`server/mail/`): Resend via `fetch`, afzender `Evolve Mobility <afspraken@mail.evolvemobility.nl>`, reply-to `info@evolvemobility.nl`, HTML in de huisstijl plus tekstversie, agendabijlage (.ics) met de tijdzone Europe/Amsterdam.
+- Vier mails rond boekingen (bevestiging klant, melding aan beheer, afwijzing, annulering) en de inlogmail (voor fase 5).
+- Na een boeking gaan de bevestiging en de melding direct uit. De status per mail staat in `boeking_mails`; een mislukte mail laat de boeking niet mislukken.
+- `public/mail-logo.png` (nieuw bestand): logo voor in de mails, wordt na livegang geladen vanaf `https://www.evolvemobility.nl/mail-logo.png`.
+
+Getest:
+- Unit tests: agendabijlage (lokale tijd met tijdzone, ook op de dag van de zomertijd, escaping, regels van max 75 bytes), templates (onderwerpen, inhoud in HTML en tekst, escaping van alle ingevulde waarden, geen gedachtestreepjes, aanspreekvorm u).
+- API tests: na boeken twee mails met de juiste ontvanger, afzender, reply-to en bijlage; mislukte mails worden vastgelegd en de boeking blijft staan; opnieuw versturen werkt; ontbrekend `ADMIN_EMAIL` breekt niets.
+- Echt verstuurd via Resend op 7 december 2026: van elk type een testmail naar info@evolvemobility.nl (onderwerp begint met "[Test]", fictieve klantgegevens). Resend accepteerde alle vijf. Of ze goed binnenkomen en er goed uitzien in de mailbox kon ik niet zelf zien.
+- De HTML zelf bekeken in de browser op 375 en 700 pixels (screenshots `screenshots/mail-*.png`).
+
 ## Wacht op Oscar
 
-(zie de lijst onderaan dit bestand, die groeit per fase)
+Dingen die alleen jij kunt doen of goedkeuren. Niets hiervan blokkeert het bouwen.
+
+1. **Testmails bekijken.** In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp (bevestiging met agendabijlage, melding nieuwe reservering, afwijzing, annulering, inloglink). Controleer opmaak, logo en of ze niet in spam belanden. Het logo in deze testmails komt van het bestaande logo bestand op de live site; na livegang komt het van `/mail-logo.png`.
+2. **Omgevingsvariabelen in Vercel** (zie de volledige lijst in het eindrapport onderaan, zodra fase 7 klaar is).

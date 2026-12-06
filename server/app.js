@@ -4,6 +4,7 @@ import { createDb } from './db/client.js'
 import { HttpError, json, notFound } from './http.js'
 import { logError } from './lib/log.js'
 import { publicRoutes } from './routes/public.js'
+import { sendNewBookingMails } from './services/notifications.js'
 
 const ROUTE_PARAM = '__route'
 
@@ -19,7 +20,8 @@ export function createApp(options = {}) {
   const ctx = {
     now: options.now ?? (() => new Date()),
     connectionString: options.connectionString,
-    afterBookingCreated: options.afterBookingCreated,
+    // Mails are sent after the booking is committed; a failing mail never undoes the booking.
+    afterBookingCreated: options.afterBookingCreated ?? sendNewBookingMails,
     ...options.ctx,
   }
 

@@ -134,8 +134,13 @@ describe('booking', () => {
       model: 'Explorer',
       customerNote: null,
     })
-    const events = await db.select().from(bookingEvents)
-    expect(events).toMatchObject([{ bookingId: row.id, actor: 'klant', type: 'aangemaakt' }])
+    const events = await db.select().from(bookingEvents).orderBy(bookingEvents.id)
+    expect(events[0]).toMatchObject({ bookingId: row.id, actor: 'klant', type: 'aangemaakt' })
+    // Followed by the two mails (customer confirmation and admin notification), see mail.test.js.
+    expect(events.slice(1).map((event) => [event.actor, event.type])).toEqual([
+      ['systeem', 'mail_verzonden'],
+      ['systeem', 'mail_verzonden'],
+    ])
 
     const day = await call(app, 'GET', `/api/boeken/${a.code}/dagen/2027-02-10`)
     expect(day.data.slots.map((slot) => slot.start)).not.toContain('09:00')

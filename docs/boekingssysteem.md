@@ -71,3 +71,8 @@ Als alternatief bootst `npx vercel dev` Vercel zo precies mogelijk na (rewrites,
 - **Primaire knoppen in flare-700** (`#B53D0F`) in plaats van het flare-500 van de site, voor voldoende contrast met witte tekst (5,8:1). Akkoord van Oscar.
 - **Focus naar de kop van elke nieuwe stap**, met `useLayoutEffect` zodat de focus nooit terugspringt nadat de gebruiker al verder is gegaan.
 - **Geen framer-motion op de klantpagina's**: alleen CSS overgangen op `transform`, zodat de pagina licht blijft en onder een strikte Content Security Policy werkt.
+- **Mails worden verstuurd na het vastleggen van de boeking**, binnen dezelfde aanroep (met een time-out van 10 seconden per mail). Een mislukte mail wordt vastgelegd en kan in het dashboard opnieuw worden verstuurd.
+- **Resend via `fetch` in plaats van de Resend SDK**: een afhankelijkheid minder.
+- **Mailtransport lokaal standaard `file`**: lokaal ontwikkelen of testen verstuurt nooit per ongeluk echte mails. Op Vercel is het standaard `resend`.
+- **Agendabijlage met `METHOD:PUBLISH`** (geen uitnodiging), zodat agenda's geen "accepteren of weigeren" vragen en er geen antwoordmail naar de afzender gaat.
+- **Testmails**: `node scripts/send-test-mails.mjs [logo-url]` stuurt van elk type een voorbeeld naar info@evolvemobility.nl en weigert andere adressen.

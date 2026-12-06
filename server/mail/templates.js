@@ -78,7 +78,7 @@ function layout({ title, preheader, content }) {
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
 <tr><td style="background:#000000;border-radius:20px 20px 0 0;padding:22px 28px;">
-<img src="${MAIL_LOGO_URL}" width="164" height="24" alt="Evolve Mobility" style="display:block;border:0;height:24px;width:164px;color:#FFFFFF;font-family:${HEADING_FONT};font-size:18px;font-weight:600;">
+<img src="${escapeHtml(process.env.MAIL_LOGO_URL ?? MAIL_LOGO_URL)}" width="164" height="24" alt="Evolve Mobility" style="display:block;border:0;height:24px;width:164px;color:#FFFFFF;font-family:${HEADING_FONT};font-size:18px;font-weight:600;">
 </td></tr>
 <tr><td style="background:${COLORS.card};border:1px solid ${COLORS.border};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px;">
 ${content}

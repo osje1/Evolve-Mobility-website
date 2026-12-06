@@ -59,7 +59,11 @@ export const publicRoutes = [
 
       try {
         const booking = await createBooking(db, dealer, parsed.data, ctx.now())
-        await ctx.afterBookingCreated?.(db, booking.id)
+        try {
+          await ctx.afterBookingCreated?.(db, booking.id)
+        } catch {
+          // Mail problems are recorded per booking; the booking itself stands.
+        }
         const { id, ...publicBooking } = booking
         return json(201, { booking: publicBooking })
       } catch (error) {

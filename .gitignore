@@ -13,3 +13,10 @@ Evolve letter E kopie.png
 Evolve.png
 nieuwe linkedin logo.png
 profielfoto oscar.PNG
+.vercel
+.env*
+
+# Booking system: local test output
+.mail-outbox
+test-results
+playwright-report

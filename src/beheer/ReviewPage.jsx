@@ -42,10 +42,10 @@ function BookingCard({ booking, onApprove, onReject, busy }) {
           </div>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
-          <ActionButton onClick={() => onApprove(booking)} disabled={busy} className="sm:min-w-40">
+          <ActionButton onClick={() => onApprove(booking)} disabled={busy} className="whitespace-nowrap !px-4 sm:min-w-40 sm:!px-7">
             Kenteken klopt
           </ActionButton>
-          <ActionButton variant="secondary" onClick={() => onReject(booking)} disabled={busy}>
+          <ActionButton variant="secondary" onClick={() => onReject(booking)} disabled={busy} className="whitespace-nowrap !px-4 sm:!px-7">
             Afwijzen
           </ActionButton>
         </div>

@@ -36,7 +36,7 @@ function DayPlanPage() {
             {data.bookings.length === 0 ? (
               <p className="mt-6 text-ink-700">Er zijn geen boekingen op deze dag.</p>
             ) : (
-              <div className="mt-6 overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base print:border-0 print:shadow-none">
+              <div className="relative mt-6 overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base print:border-0 print:shadow-none">
                 <table className="w-full min-w-[40rem] text-left text-sm">
                   <thead className="border-b border-ink-200 text-xs uppercase tracking-wide text-ink-500">
                     <tr>

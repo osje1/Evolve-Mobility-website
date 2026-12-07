@@ -209,7 +209,8 @@ test('booking details: note, cancel an approved booking, history and mail status
   await dialog.getByLabel('Toelichting voor de klant (optioneel)').fill('De trainer is verhinderd.')
   await dialog.getByRole('button', { name: 'Annuleren en klant mailen' }).click()
   await expect(page.getByText('Boeking geannuleerd.')).toBeVisible()
-  await expect(page.getByText('Deze boeking is afgerond. Het tijdslot is vrij.')).toBeVisible()
+  // The actions panel exists twice (phone and wide screen layout); one of them is hidden.
+  await expect(page.getByText('Deze boeking is afgerond. Het tijdslot is vrij.').filter({ visible: true })).toBeVisible()
   await expect(page.getByText('Kenteken goedgekeurd')).toBeVisible()
   await expect(page.getByText('Mail verzonden: Annuleringsmail')).toBeVisible()
 
@@ -241,4 +242,27 @@ test('filtering the booking list and opening the day plan', async ({ page, db })
   await expect(rows.nth(1)).toContainText('09:00 tot 10:15')
   await expect(rows.nth(1)).toContainText('AB-123-C')
   await expect(rows.nth(1)).toContainText('06 12345678')
+})
+
+test('cleaning up old personal data after a confirmation', async ({ page, db }) => {
+  const dealer = await arrange(db)
+  await pending(db, dealer, futureDate(-400), '09:00', 'AB123C', 'Oud')
+  await pending(db, dealer, futureDate(-10), '10:15', 'XX99XX', 'Recent')
+
+  await loginAsAdmin(page, '/beheer/opruimen')
+  await expect(page.getByLabel('Aantal maanden na de afspraakdatum')).toHaveValue('6')
+  await expect(page.getByText(/: 1 boeking met persoonsgegevens/)).toBeVisible()
+  await page.getByRole('button', { name: 'Persoonsgegevens opruimen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Persoonsgegevens opruimen' })
+  await expect(dialog).toContainText('Dit kan niet ongedaan worden gemaakt.')
+  // Going back changes nothing.
+  await dialog.getByRole('button', { name: 'Terug' }).click()
+  expect((await db.select().from(bookings)).filter((row) => row.firstName === null)).toHaveLength(0)
+
+  await page.getByRole('button', { name: 'Persoonsgegevens opruimen' }).click()
+  await dialog.getByRole('button', { name: 'Definitief opruimen' }).click()
+  await expect(page.getByText('1 boeking opgeruimd.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Persoonsgegevens opruimen' })).toBeDisabled()
+  const rows = await db.select().from(bookings)
+  expect(rows.map((row) => row.firstName).sort()).toEqual(['Recent', null])
 })

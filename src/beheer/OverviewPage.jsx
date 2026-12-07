@@ -19,7 +19,7 @@ function OverviewPage() {
               </p>
             </Panel>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base">
+            <div className="relative overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base">
               <table className="w-full min-w-[42rem] text-left text-sm">
                 <caption className="sr-only">Komende datums met vestiging en aantallen</caption>
                 <thead className="border-b border-ink-200 text-xs uppercase tracking-wide text-ink-500">

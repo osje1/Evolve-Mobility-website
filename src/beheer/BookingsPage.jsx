@@ -58,8 +58,8 @@ function BookingsPage() {
       </PageHeader>
 
       <Panel className="mb-6">
-        <form role="search" onSubmit={(event) => event.preventDefault()} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <label className="grid gap-1 text-sm font-medium text-ink-700 lg:col-span-2">
+        <form role="search" onSubmit={(event) => event.preventDefault()} className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+          <label className="col-span-2 grid gap-1 text-sm font-medium text-ink-700">
             Zoeken op naam of kenteken
             <input type="search" className={inputClass} value={search} onChange={(event) => onSearch(event.target.value)} />
           </label>
@@ -85,7 +85,7 @@ function BookingsPage() {
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-medium text-ink-700 lg:col-span-2">
+          <label className="col-span-2 grid gap-1 text-sm font-medium text-ink-700">
             Vestiging
             <select className={inputClass} value={searchParams.get('vestiging') ?? ''} onChange={(event) => setFilter('vestiging', event.target.value)}>
               <option value="">Alle</option>

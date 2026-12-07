@@ -105,6 +105,30 @@ function BookingDetailPage() {
       <LoadState state={detail}>
         {(booking) => {
           const anonymized = Boolean(booking.anonymizedAt)
+          // The actions appear right below the appointment on phones and in the side column on wide screens.
+          const actionsPanel = (className) => (
+<Panel className={className}>
+                    <h2 className="mb-4 text-lg font-semibold">Acties</h2>
+                    <div className="grid gap-2">
+                      {booking.status === 'te_controleren' && (
+                        <>
+                          <ActionButton fullWidth disabled={busy} onClick={() => run('/goedkeuren', {}, 'Boeking goedgekeurd.')}>
+                            Kenteken klopt
+                          </ActionButton>
+                          <ActionButton fullWidth variant="secondary" disabled={busy} onClick={() => ask('afwijzen')}>
+                            Afwijzen
+                          </ActionButton>
+                        </>
+                      )}
+                      {['te_controleren', 'goedgekeurd'].includes(booking.status) && (
+                        <ActionButton fullWidth variant="secondary" disabled={busy} onClick={() => ask('annuleren')}>
+                          Annuleren
+                        </ActionButton>
+                      )}
+                      {['afgewezen', 'geannuleerd'].includes(booking.status) && <p className="text-sm text-ink-600">Deze boeking is afgerond. Het tijdslot is vrij.</p>}
+                    </div>
+                  </Panel>
+          )
           return (
             <>
               <PageHeader title={anonymized ? `Boeking ${booking.id}` : booking.licensePlateFormatted}>
@@ -134,6 +158,7 @@ function BookingDetailPage() {
                       {booking.reason && <Row label="Toelichting">{booking.reason}</Row>}
                     </dl>
                   </Panel>
+                  {actionsPanel('lg:hidden')}
                   <Panel>
                     <h2 className="mb-4 text-lg font-semibold">Klant</h2>
                     {anonymized ? (
@@ -180,27 +205,7 @@ function BookingDetailPage() {
                 </div>
 
                 <div className="grid content-start gap-6">
-                  <Panel>
-                    <h2 className="mb-4 text-lg font-semibold">Acties</h2>
-                    <div className="grid gap-2">
-                      {booking.status === 'te_controleren' && (
-                        <>
-                          <ActionButton fullWidth disabled={busy} onClick={() => run('/goedkeuren', {}, 'Boeking goedgekeurd.')}>
-                            Kenteken klopt
-                          </ActionButton>
-                          <ActionButton fullWidth variant="secondary" disabled={busy} onClick={() => ask('afwijzen')}>
-                            Afwijzen
-                          </ActionButton>
-                        </>
-                      )}
-                      {['te_controleren', 'goedgekeurd'].includes(booking.status) && (
-                        <ActionButton fullWidth variant="secondary" disabled={busy} onClick={() => ask('annuleren')}>
-                          Annuleren
-                        </ActionButton>
-                      )}
-                      {['afgewezen', 'geannuleerd'].includes(booking.status) && <p className="text-sm text-ink-600">Deze boeking is afgerond. Het tijdslot is vrij.</p>}
-                    </div>
-                  </Panel>
+                  {actionsPanel('hidden lg:block')}
                   <Panel>
                     <h2 className="mb-4 text-lg font-semibold">Mails</h2>
                     {booking.mails.length === 0 ? (

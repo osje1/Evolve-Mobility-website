@@ -1,6 +1,167 @@
-// Built in phase 6.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { buttonClasses } from '../ui/ActionButton.jsx'
+import { LoadState, MailFailedBadge, PageHeader, Panel, STATUS_LABELS, StatusBadge, inputClass, useAdminData } from './ui.jsx'
+import { formatDateShort } from '../../shared/time.js'
+
+const FILTERS = ['status', 'dealer', 'vestiging', 'van', 'tot', 'datum', 'q']
+
 function BookingsPage() {
-  return <h1 className="text-2xl font-semibold tracking-tight">BookingsPage</h1>
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = useMemo(() => {
+    const params = new URLSearchParams()
+    for (const name of FILTERS) if (searchParams.get(name)) params.set(name, searchParams.get(name))
+    return params.toString()
+  }, [searchParams])
+  const list = useAdminData(`/boekingen${query ? `?${query}` : ''}`)
+  const meta = useAdminData('/dealers')
+
+  function setFilter(name, value) {
+    // Functional update: the delayed search must not undo a filter changed in the meantime.
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set(name, value)
+        else next.delete(name)
+        if (name === 'dealer') next.delete('vestiging')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  // Search waits until typing pauses.
+  const [search, setSearch] = useState(searchParams.get('q') ?? '')
+  const searchTimer = useRef(null)
+  useEffect(() => () => clearTimeout(searchTimer.current), [])
+  function onSearch(value) {
+    setSearch(value)
+    clearTimeout(searchTimer.current)
+    searchTimer.current = setTimeout(() => setFilter('q', value.trim()), 300)
+  }
+
+  const dealers = meta.data?.dealers ?? []
+  const selectedDealer = dealers.find((dealer) => String(dealer.id) === searchParams.get('dealer'))
+  const locationOptions = selectedDealer ? selectedDealer.locations : dealers.flatMap((dealer) => dealer.locations)
+
+  return (
+    <div>
+      <PageHeader title="Boekingen">
+        <a href={`/api/beheer/export.csv${query ? `?${query}` : ''}`} className={buttonClasses({ variant: 'secondary', size: 'sm' })} download>
+          CSV van deze selectie
+        </a>
+        {searchParams.get('datum') && (
+          <Link to={`/beheer/dagplanning/${searchParams.get('datum')}`} className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+            Dagplanning
+          </Link>
+        )}
+      </PageHeader>
+
+      <Panel className="mb-6">
+        <form role="search" onSubmit={(event) => event.preventDefault()} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <label className="grid gap-1 text-sm font-medium text-ink-700 lg:col-span-2">
+            Zoeken op naam of kenteken
+            <input type="search" className={inputClass} value={search} onChange={(event) => onSearch(event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700">
+            Status
+            <select className={inputClass} value={searchParams.get('status') ?? ''} onChange={(event) => setFilter('status', event.target.value)}>
+              <option value="">Alle</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700">
+            Dealer
+            <select className={inputClass} value={searchParams.get('dealer') ?? ''} onChange={(event) => setFilter('dealer', event.target.value)}>
+              <option value="">Alle</option>
+              {dealers.map((dealer) => (
+                <option key={dealer.id} value={dealer.id}>
+                  {dealer.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700 lg:col-span-2">
+            Vestiging
+            <select className={inputClass} value={searchParams.get('vestiging') ?? ''} onChange={(event) => setFilter('vestiging', event.target.value)}>
+              <option value="">Alle</option>
+              {locationOptions.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {location.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700">
+            Datum
+            <input type="date" className={inputClass} value={searchParams.get('datum') ?? ''} onChange={(event) => setFilter('datum', event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700">
+            Vanaf
+            <input type="date" className={inputClass} value={searchParams.get('van') ?? ''} onChange={(event) => setFilter('van', event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink-700">
+            Tot en met
+            <input type="date" className={inputClass} value={searchParams.get('tot') ?? ''} onChange={(event) => setFilter('tot', event.target.value)} />
+          </label>
+          {query && (
+            <div className="flex items-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setSearchParams({}, { replace: true })
+                }} className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+                Filters wissen
+              </button>
+            </div>
+          )}
+        </form>
+      </Panel>
+
+      <LoadState state={list}>
+        {(data) =>
+          data.bookings.length === 0 ? (
+            <p className="text-ink-700">Geen boekingen gevonden.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-ink-500" role="status">
+                {data.bookings.length} {data.bookings.length === 1 ? 'boeking' : 'boekingen'}
+                {data.truncated ? ' (alleen de eerste 500, verfijn de filters)' : ''}
+              </p>
+              <ul className="grid gap-2">
+                {data.bookings.map((booking) => (
+                  <li key={booking.id}>
+                    <Link
+                      to={`/beheer/boekingen/${booking.id}`}
+                      className="grid gap-1 rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-base transition-transform duration-200 ease-premium hover:-translate-y-0.5 hover:border-flare-500 focus-visible:ring-offset-ink-50 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+                    >
+                      <span className="text-sm text-ink-700">
+                        {formatDateShort(booking.date)} {booking.startTime}
+                      </span>
+                      <span className="font-heading font-semibold tracking-wider text-ink-950">{booking.licensePlateFormatted ?? 'Opgeruimd'}</span>
+                      <span className="truncate font-medium text-ink-950">{booking.firstName ? `${booking.firstName} ${booking.lastName}` : 'Persoonsgegevens opgeruimd'}</span>
+                      <span className="truncate text-sm text-ink-600">
+                        {booking.dealer.name}, {booking.location.name}
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        <StatusBadge status={booking.status} />
+                        {booking.mailFailed && <MailFailedBadge />}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )
+        }
+      </LoadState>
+    </div>
+  )
 }
 
 export default BookingsPage

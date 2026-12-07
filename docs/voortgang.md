@@ -80,6 +80,16 @@ Getest:
 - 2 end to end tests (mobiel en desktop): volledige inlogflow via de mail, terug naar de gevraagde pagina, token weg uit de adresbalk, sessie blijft na herladen, link werkt geen tweede keer, uitloggen; onbekend adres krijgt dezelfde melding en geen mail.
 - Gevonden en opgelost: een inloglink die in hetzelfde tabblad als de inlogpagina werd geopend, deed niets (alleen het deel na `#` veranderde).
 
+## Fase 6 (bezig)
+
+Klaar en getest:
+- Dashboard API (alle onderdelen) met 22 API tests: te controleren per dealer, goedkeuren, afwijzen en annuleren met mails (en slot vrij of bezet daarna), mislukte mail zichtbaar en opnieuw te versturen, notitie, geschiedenis zonder persoonsgegevens, filters en zoeken, CSV (Excel, formule-injectie), dagplanning, beschikbaarheid met bescherming van dagen met boekingen, meerdere datums tegelijk, overzicht, dealers met directe werkende link, code vernieuwen, merken, opruimen.
+- Dashboard schermen: Te controleren, Overzicht, Beschikbaarheid, Boekingen, Detail, Dagplanning (afdrukbaar), Dealers en merken, Opruimen.
+- 14 end to end tests (mobiel en desktop): snel afwerken zonder herladen met focus op de volgende boeking, kentekens kopieren, afwijzen met toelichting tot in de mail, beschikbaarheid enkel en in bulk, dag met boeking niet te verwijderen, nieuwe dealer aanmaken en direct via de link boeken, code vernieuwen (oude link 404), detailscherm (notitie, annuleren, geschiedenis, mail), filters en dagplanning.
+- Gevonden en opgelost tijdens het testen: dialoogvensters zonder toegankelijke naam, formulier binnen formulier, klikken op een oude maand tijdens het laden van een nieuwe, zoekresultaten die door een trager ouder antwoord werden overschreven, hangende verzoeken bij wegvallende databaseverbindingen.
+
+Nog te doen in fase 6: screenshots van het dashboard bekijken (mobiel en desktop), end to end test van het opruimscherm.
+
 ## Wacht op Oscar
 
 Dingen die alleen jij kunt doen of goedkeuren. Niets hiervan blokkeert het bouwen.

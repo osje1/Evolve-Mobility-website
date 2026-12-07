@@ -65,8 +65,9 @@ export function createApp(options = {}) {
       return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
     }
 
-    const { db, close } = createDb(ctx.connectionString)
+    const { db, close, ready } = createDb(ctx.connectionString)
     try {
+      await ready()
       if (needsSession) {
         const session = await findSession(db, parseCookies(request)[SESSION_COOKIE], ctx.now())
         if (!session) return json(401, UNAUTHORIZED)

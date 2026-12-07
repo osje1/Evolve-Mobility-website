@@ -1,0 +1,213 @@
+// Dashboard: availability days and the overview of upcoming days.
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
+import { availabilityDays, bookings, dealers, locations } from '../../db/schema.js'
+import { AdminError } from './bookings.js'
+import { daySlots } from '../../../shared/slots.js'
+import { HOLDING_STATUSES, BOOKING_STATUS } from '../../../shared/config.js'
+import { daysInMonth, formatDateParts, normalizeTime, todayInAmsterdam } from '../../../shared/time.js'
+
+async function holdingBookings(db, dates) {
+  const byDate = new Map()
+  if (dates.length === 0) return byDate
+  const rows = await db
+    .select({ date: bookings.date, startTime: bookings.startTime, status: bookings.status })
+    .from(bookings)
+    .where(and(inArray(bookings.date, dates), inArray(bookings.status, HOLDING_STATUSES)))
+  for (const row of rows) {
+    if (!byDate.has(row.date)) byDate.set(row.date, [])
+    byDate.get(row.date).push({ startTime: normalizeTime(row.startTime), status: row.status })
+  }
+  return byDate
+}
+
+const dayColumns = {
+  id: availabilityDays.id,
+  date: availabilityDays.date,
+  breakEnabled: availabilityDays.breakEnabled,
+  disabledSlots: availabilityDays.disabledSlots,
+  active: availabilityDays.active,
+  locationId: locations.id,
+  locationName: locations.name,
+  locationCity: locations.city,
+  locationActive: locations.active,
+  dealerId: dealers.id,
+  dealerName: dealers.name,
+}
+
+function daysQuery(db) {
+  return db
+    .select(dayColumns)
+    .from(availabilityDays)
+    .innerJoin(locations, eq(locations.id, availabilityDays.locationId))
+    .innerJoin(dealers, eq(dealers.id, locations.dealerId))
+}
+
+function describeDay(day, held) {
+  const slots = daySlots({ breakEnabled: day.breakEnabled })
+  const disabled = new Set(day.disabledSlots)
+  const taken = new Set(held.map((booking) => booking.startTime))
+  return {
+    date: day.date,
+    active: day.active,
+    breakEnabled: day.breakEnabled,
+    disabledSlots: day.disabledSlots,
+    location: { id: day.locationId, name: day.locationName, city: day.locationCity, active: day.locationActive },
+    dealer: { id: day.dealerId, name: day.dealerName },
+    slots: slots.map((slot) => ({ ...slot, disabled: disabled.has(slot.start), booked: taken.has(slot.start) })),
+    pending: held.filter((booking) => booking.status === BOOKING_STATUS.PENDING).length,
+    approved: held.filter((booking) => booking.status === BOOKING_STATUS.APPROVED).length,
+    free: slots.filter((slot) => !disabled.has(slot.start) && !taken.has(slot.start)).length,
+  }
+}
+
+export async function locationsByDealer(db) {
+  const rows = await db
+    .select({
+      dealerId: dealers.id,
+      dealerName: dealers.name,
+      dealerActive: dealers.active,
+      id: locations.id,
+      name: locations.name,
+      city: locations.city,
+      active: locations.active,
+    })
+    .from(locations)
+    .innerJoin(dealers, eq(dealers.id, locations.dealerId))
+    .orderBy(asc(dealers.name), asc(locations.name))
+  const groups = []
+  for (const row of rows) {
+    let group = groups.find((entry) => entry.id === row.dealerId)
+    if (!group) {
+      group = { id: row.dealerId, name: row.dealerName, active: row.dealerActive, locations: [] }
+      groups.push(group)
+    }
+    group.locations.push({ id: row.id, name: row.name, city: row.city, active: row.active })
+  }
+  return groups
+}
+
+export async function monthAvailability(db, month, now) {
+  const match = /^(\d{4})-(\d{2})$/.exec(month ?? '')
+  const today = todayInAmsterdam(now)
+  const [year, monthNumber] = match ? [Number(match[1]), Number(match[2])] : today.split('-').map(Number)
+  if (monthNumber < 1 || monthNumber > 12) throw new AdminError(400, 'invalid_month', 'Ongeldige maand.')
+  const first = formatDateParts(year, monthNumber, 1)
+  const last = formatDateParts(year, monthNumber, daysInMonth(year, monthNumber))
+  const days = await daysQuery(db).where(and(gte(availabilityDays.date, first), lte(availabilityDays.date, last))).orderBy(asc(availabilityDays.date))
+  const held = await holdingBookings(
+    db,
+    days.map((day) => day.date),
+  )
+  return {
+    month: `${year}-${String(monthNumber).padStart(2, '0')}`,
+    today,
+    days: days.map((day) => describeDay(day, held.get(day.date) ?? [])),
+    dealers: await locationsByDealer(db),
+  }
+}
+
+export async function getDayInfo(db, date) {
+  const [day] = await daysQuery(db).where(eq(availabilityDays.date, date))
+  if (!day) return null
+  const held = await holdingBookings(db, [date])
+  return describeDay(day, held.get(date) ?? [])
+}
+
+function conflict(message) {
+  return new AdminError(409, 'conflict', message)
+}
+
+function bookingsMessage(count) {
+  return `Op deze dag ${count === 1 ? 'staat nog 1 actieve boeking' : `staan nog ${count} actieve boekingen`}. Annuleer die eerst.`
+}
+
+async function assertLocation(db, locationId) {
+  const [location] = await db.select({ id: locations.id, active: locations.active }).from(locations).where(eq(locations.id, locationId))
+  if (!location) throw new AdminError(400, 'invalid_location', 'Kies een bestaande vestiging.')
+  if (!location.active) throw new AdminError(400, 'inactive_location', 'Deze vestiging is niet actief.')
+}
+
+// Creates or updates the availability of one date.
+export async function saveDay(db, date, input, now) {
+  if (date < todayInAmsterdam(now)) throw new AdminError(400, 'past_date', 'Een datum in het verleden kan niet worden aangepast.')
+  const slots = daySlots({ breakEnabled: input.pauzeAan })
+  const validStarts = new Set(slots.map((slot) => slot.start))
+  const disabled = [...new Set(input.uitgeschakeldeSloten)]
+  if (disabled.some((start) => !validStarts.has(start))) {
+    throw new AdminError(400, 'invalid_slot', 'Een uitgeschakeld tijdslot bestaat niet op deze dag.')
+  }
+
+  return db.transaction(async (tx) => {
+    await assertLocation(tx, input.vestigingId)
+    const [existing] = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    if (existing) {
+      const held = (await holdingBookings(tx, [date])).get(date) ?? []
+      if (held.length > 0) {
+        if (existing.locationId !== input.vestigingId) {
+          throw conflict(`${bookingsMessage(held.length)} De vestiging kan daarom niet worden gewijzigd.`)
+        }
+        if (!input.actief) throw conflict(bookingsMessage(held.length))
+        const lost = held.filter((booking) => !validStarts.has(booking.startTime))
+        if (lost.length > 0) {
+          throw conflict(`Met deze pauze-instelling vallen ${lost.length === 1 ? 'een boeking' : `${lost.length} boekingen`} buiten de tijdsloten. Annuleer die eerst.`)
+        }
+        const disabledBooked = held.filter((booking) => disabled.includes(booking.startTime))
+        if (disabledBooked.length > 0) {
+          throw conflict(`Het tijdslot ${disabledBooked.map((b) => b.startTime).join(', ')} is geboekt en kan niet worden uitgezet. Annuleer de boeking eerst.`)
+        }
+      }
+      await tx
+        .update(availabilityDays)
+        .set({ locationId: input.vestigingId, breakEnabled: input.pauzeAan, disabledSlots: disabled, active: input.actief, updatedAt: now })
+        .where(eq(availabilityDays.id, existing.id))
+    } else {
+      await tx.insert(availabilityDays).values({ date, locationId: input.vestigingId, breakEnabled: input.pauzeAan, disabledSlots: disabled, active: input.actief })
+    }
+    return getDayInfo(tx, date)
+  })
+}
+
+export async function deleteDay(db, date) {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    if (!existing) throw new AdminError(404, 'not_found', 'Op deze datum is geen beschikbaarheid ingesteld.')
+    const held = (await holdingBookings(tx, [date])).get(date) ?? []
+    if (held.length > 0) throw conflict(bookingsMessage(held.length))
+    await tx.delete(availabilityDays).where(eq(availabilityDays.id, existing.id))
+    return { deleted: date }
+  })
+}
+
+// Opens several dates at once for the same location. Dates that already have availability are skipped.
+export async function createDays(db, input, now) {
+  const today = todayInAmsterdam(now)
+  await assertLocation(db, input.vestigingId)
+  const dates = [...new Set(input.datums)].sort()
+  const existing = await db.select({ date: availabilityDays.date }).from(availabilityDays).where(inArray(availabilityDays.date, dates))
+  const taken = new Set(existing.map((row) => row.date))
+  const created = []
+  const skipped = []
+  for (const date of dates) {
+    if (date < today) skipped.push({ date, reason: 'Datum ligt in het verleden.' })
+    else if (taken.has(date)) skipped.push({ date, reason: 'Op deze datum is al beschikbaarheid ingesteld.' })
+    else created.push(date)
+  }
+  if (created.length > 0) {
+    await db
+      .insert(availabilityDays)
+      .values(created.map((date) => ({ date, locationId: input.vestigingId, breakEnabled: input.pauzeAan })))
+      .onConflictDoNothing()
+  }
+  return { created, skipped }
+}
+
+// Upcoming days with their location and counts.
+export async function overview(db, now) {
+  const today = todayInAmsterdam(now)
+  const days = await daysQuery(db).where(gte(availabilityDays.date, today)).orderBy(asc(availabilityDays.date)).limit(200)
+  const held = await holdingBookings(
+    db,
+    days.map((day) => day.date),
+  )
+  return { today, days: days.map((day) => describeDay(day, held.get(day.date) ?? [])) }
+}

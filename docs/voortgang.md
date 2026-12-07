@@ -9,7 +9,7 @@
 - [x] Fase 4: e-mails
 - [x] Fase 5: beheerlogin
 - [x] Fase 6: dashboard
-- [ ] Fase 7: eindcontrole
+- [x] Fase 7: eindcontrole
 
 ## Fase 1
 
@@ -91,9 +91,69 @@ Klaar en getest:
 - End to end test opruimscherm (bevestigen, terug verandert niets, daarna definitief).
 - Screenshots van alle 8 dashboardschermen op 375, 768 en 1440 pixels bekeken, met een automatische controle op horizontale overloop. Verbeterd: overzicht liep 213 pixels over op de telefoon (verborgen tabeltekst buiten de scrollcontainer), acties op het detailscherm staan op de telefoon nu direct onder de afspraak, filters bij Boekingen compacter, knoppen bij Te controleren op een regel.
 
+## Fase 7
+
+Gedaan:
+- Alle tests opnieuw (`npm test`): 62 unit tests, 61 API tests, 39 end to end tests groen; 5 bewust overgeslagen (toetsenbordtest op mobiel, screenshot specs).
+- Tien gelijktijdige boekingen op hetzelfde slot: drie extra keren gedraaid, steeds precies een geslaagd.
+- Toegang tussen dealers: getest in de API tests (andere dealer, foute, misvormde en gedeactiveerde code).
+- Branch `boekingssysteem` naar GitHub gepusht (niet `main`); Vercel heeft een preview gebouwd.
+- Gevonden en opgelost: de `:path*` notatie in `vercel.json` gaf een path-to-regexp fout, waardoor de noindex- en beveiligingsheaders op de HTML-pagina's ontbraken. Omgezet naar regex-bronnen en met `vercel build` gecontroleerd: de headers worden toegepast voor de bestandsstap, statische bestanden gaan voor de SPA rewrite, `/api/*` gaat naar de functie (Node 24).
+- De gebouwde Vercel functie zelf aangeroepen (uit de bundel, tegen de testdatabase): routering, databasetoegang, 401 zonder sessie en 403 bij een andere herkomst werken.
+- Gecontroleerd dat er geen geheimen in de build zitten en dat `neondb` alleen de seed bevat (geen boekingen, sessies of andere testdata).
+
+Niet zelf kunnen testen:
+- **De preview in een browser.** De preview zit achter Vercel login (Deployment Protection). `vercel curl` zou daarvoor een bypass geheim in je projectinstellingen aanmaken; dat heb ik niet gedaan zonder jouw akkoord. De headers op de preview, een echte boeking op Vercel en het inloggen op de preview staan daarom in jouw testlijst hieronder.
+- **Of de testmails goed aankomen** in info@evolvemobility.nl (Resend accepteerde ze).
+- Safari en Firefox: de end to end tests draaien in Chromium.
+
 ## Wacht op Oscar
 
-Dingen die alleen jij kunt doen of goedkeuren. Niets hiervan blokkeert het bouwen.
+### 1. Omgevingsvariabelen in Vercel
 
-1. **Testmails bekijken.** In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp (bevestiging met agendabijlage, melding nieuwe reservering, afwijzing, annulering, inloglink). Controleer opmaak, logo en of ze niet in spam belanden. Het logo in deze testmails komt van het bestaande logo bestand op de live site; na livegang komt het van `/mail-logo.png`.
-2. **Omgevingsvariabelen in Vercel** (zie de volledige lijst in het eindrapport onderaan, zodra fase 7 klaar is).
+Project evolve-mobility-website, Settings, Environment Variables. De variabelen voor de database en `RESEND_API_KEY` staan er al via de koppelingen.
+
+| Naam | Waarde | Omgevingen |
+|---|---|---|
+| `ADMIN_EMAIL` | `info@evolvemobility.nl` | Production, Preview, Development |
+| `SESSION_SECRET` | een nieuwe willekeurige waarde, maak hem met `openssl rand -base64 48` | Production, Preview, Development |
+| `ACCESS_CODE_KEY` | **exact** de waarde uit `.env.local` | Production, Preview, Development |
+| `APP_BASE_URL` | `https://www.evolvemobility.nl` | alleen Production |
+
+- `ACCESS_CODE_KEY` moet overal gelijk zijn aan die in `.env.local`: de toegangscodes van Broekhuis en Gomes in `neondb` zijn daarmee versleuteld. Met een andere waarde werken de klantlinks wel, maar kan het dashboard ze niet tonen (dan helpt "Code vernieuwen").
+- `SESSION_SECRET` en `ACCESS_CODE_KEY` zijn geheimen; kies daarvoor bij voorkeur het type Sensitive als Vercel dat aanbiedt.
+- Voor Preview wordt het adres in links automatisch `VERCEL_BRANCH_URL`. Daarvoor moet in Vercel "Automatically expose System Environment Variables" aan staan (standaard aan).
+- Zonder `SESSION_SECRET` en `ADMIN_EMAIL` werken op de preview het boeken en inloggen niet (de ratelimit en het inloggen hebben het geheim nodig).
+- Na het toevoegen: de preview opnieuw laten bouwen (Redeploy), anders ziet de functie de nieuwe variabelen niet.
+
+### 2. Testmails bekijken
+
+In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp. Controleer opmaak, logo en of ze niet in spam belanden. Het logo komt in deze testmails van het bestaande logo bestand op de live site; na livegang komt het van `/mail-logo.png`.
+
+### 3. Testlijst voor de preview
+
+Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1.vercel.app (of de nieuwste via Vercel, Deployments). Eerst punt 1 doen en opnieuw laten bouwen.
+
+1. Open `/beheer`, vraag een inloglink aan met info@evolvemobility.nl, open de link uit de mail en klik "Inloggen". Je ziet "Te controleren".
+2. Ga naar Dealers en merken. Pas bij Broekhuis en Gomes naam, adres en aanwijzingen van de vestiging aan naar de echte gegevens. Kopieer de klantlink van een dealer.
+3. Ga naar Beschikbaarheid, kies een datum minstens twee dagen vooruit, kies de vestiging en sla op.
+4. Open de klantlink in een privevenster op je telefoon. Controleer: naam van de dealer bovenaan, de datum met plaats, de vrije tijden, het adres. Boek met je eigen e-mailadres en je eigen mobiele nummer.
+5. Probeer bij het mobiele nummer eerst een vast nummer (bijvoorbeeld 020 1234567): je moet de melding "Dit lijkt geen mobiel nummer..." zien.
+6. Controleer de bevestigingsmail (met agendabijlage: zet hem in je agenda en kijk of de tijd klopt) en de melding in info@evolvemobility.nl. Klik in de melding op "Bekijk in het dashboard".
+7. In "Te controleren": klik "Kopieer kentekens" en plak ergens. Wijs de boeking af met een toelichting. Controleer de afwijzingsmail en dat het tijdslot op de klantpagina weer vrij is.
+8. Boek nog een keer, keur goed met "Kenteken klopt", en annuleer daarna via Boekingen, detailscherm. Controleer de annuleringsmail.
+9. Open de dagplanning van die dag en probeer Afdrukken. Download een CSV en open hem in Excel.
+10. Headers: open in Chrome de ontwikkelaarstools, tab Network, herlaad de klantpagina en klik op het eerste verzoek. Bij Response Headers moeten staan: `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY` en `content-security-policy`. Kijk ook in de Console of er geen rode foutmeldingen staan.
+11. Uitloggen.
+
+### 4. Voor livegang
+
+1. Vercel upgraden naar Pro voordat de eerste klant een link krijgt (Hobby is voor niet-commercieel gebruik).
+2. De omgevingsvariabelen voor Production controleren (punt 1).
+3. Placeholder adressen van de vestigingen vervangen (punt 3.2) en de privacytekst op `/privacyverklaring` afmaken. Die staat nu op noindex met een melding dat het een voorlopige tekst is.
+4. Verwerkersafspraak met de dealers regelen: je verwerkt persoonsgegevens van hun klanten en wisselt kentekens en namen met hen uit.
+5. Zelf een echte testboeking doen op de preview en weer afwijzen (testlijst).
+6. Merge naar `main` (doe jij). Daarna staat `/mail-logo.png` live voor de mails.
+7. Na de merge op productie: een keer inloggen op https://www.evolvemobility.nl/beheer en een klantlink openen.
+8. Eens per maand (of vaker) "Opruimen" draaien in het dashboard; dat gebeurt niet automatisch.
+9. Overweeg het voorstel om de preview een eigen database te geven (zie `docs/boekingssysteem.md`, "Voorstel: preview veilig testen").

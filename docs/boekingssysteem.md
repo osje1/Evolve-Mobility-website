@@ -11,6 +11,16 @@ Dit document beschrijft hoe het reserveersysteem werkt, hoe je het lokaal draait
 - Gedeelde code voor browser en server: `shared/` (configuratie, tijdzone, validatie, opmaak).
 - Database: Neon Postgres via Drizzle ORM. Migraties staan in `drizzle/`.
 
+## Hoe het werkt
+
+1. Elke dealer heeft een eigen klantlink `/datuminplannen/<toegangscode>`. De code bepaalt welke dealer, vestigingen en datums de klant ziet. Een foute of ingetrokken code geeft "Pagina niet gevonden".
+2. De klant kiest een datum (alleen dagen met beschikbaarheid bij een vestiging van die dealer, vanaf 24 uur vooruit tot 90 dagen), een tijdslot en vult zijn gegevens in. Het slot is direct bezet en de boeking krijgt de status `te_controleren`.
+3. De klant krijgt een bevestiging met agendabijlage, het beheeradres krijgt een melding met een link naar de boeking in het dashboard.
+4. In het dashboard (`/beheer`, inloggen met een link per mail) vergelijkt Oscar kenteken en naam met de lijst van de dealer en klikt "Kenteken klopt" (status `goedgekeurd`, geen mail) of "Afwijzen" (slot vrij, mail aan de klant, optioneel met toelichting). Een goedgekeurde boeking kan later nog worden geannuleerd (slot vrij, mail aan de klant).
+5. Beschikbaarheid stelt Oscar per dag in: een vestiging per datum, pauze aan of uit, losse sloten uit. Dealers, vestigingen en merken worden in het dashboard beheerd; nergens in de code staat een dealer of merk.
+
+Tijdsloten: 6 sloten van 75 minuten vanaf 09:00 met 30 minuten pauze na het derde slot. Deze waarden staan in `shared/config.js`.
+
 ## Omgevingsvariabelen
 
 | Naam | Doel |
@@ -88,3 +98,22 @@ Als alternatief bootst `npx vercel dev` Vercel zo precies mogelijk na (rewrites,
 - **CSV export**: puntkomma als scheidingsteken en een BOM, zodat Nederlandse Excel de kolommen en accenten goed toont. Cellen die met `=`, `+`, `-` of `@` beginnen krijgen een apostrof ervoor, tegen formule-injectie.
 - **Beschikbaarheid beschermd**: een dag met actieve boekingen kan niet van vestiging wisselen, niet uit of weg, en geen geboekt slot kan worden uitgezet. Ook een pauzewijziging waardoor een boeking buiten de sloten valt, wordt geweigerd.
 - **Opruimen** wist naam, adres, e-mail, telefoon, kenteken, model, opmerking, interne notitie en toelichting. Datum, tijd, vestiging, dealer, merk en status blijven. "Ouder dan N maanden" betekent: afspraakdatum ligt voor vandaag min N maanden.
+
+## Voorstel: preview veilig testen
+
+Preview en productie gebruiken nu dezelfde database. Een testboeking op de preview komt dus in de echte database (en verstuurt echte mails naar het ingevulde adres). Voorstel:
+
+1. In de Neon koppeling van Vercel de optie aanzetten om per preview deployment een eigen Neon branch te maken (in Vercel onder Storage bij de Neon database; de precieze naam van de optie kan per versie van de koppeling verschillen). Elke preview krijgt dan een kopie van de productiedata waarin vrij getest kan worden, zonder de echte data te raken.
+2. Migraties moeten dan ook op die branch draaien: `DATABASE_URL_UNPOOLED` van de preview gebruiken met `npm run db:migrate`, of een build stap toevoegen die alleen op Preview migreert.
+3. Op Preview `MAIL_TRANSPORT=file` zetten, dan worden er vanaf de preview geen mails verstuurd. Wil je de mails juist wel zien, gebruik dan als klantadres je eigen adres.
+
+Tot die tijd: test op de preview alleen met je eigen e-mailadres en wijs de testboeking daarna af.
+
+## Later: automatisch controleren tegen een dealerlijst
+
+Niet gebouwd in versie 1. Zo zou het passen in de huidige opzet:
+
+1. Nieuwe tabel `dealerlijst_regels` (dealer_id, kenteken genormaliseerd, naam, geupload_op), met een unieke index op (dealer_id, kenteken).
+2. In het dashboard per dealer een CSV upload; de kentekens worden met `normalizeLicensePlate` genormaliseerd, zodat schrijfwijzen met of zonder streepjes gelijk zijn.
+3. Bij "Te controleren" per boeking een label: "Staat op de lijst", "Kenteken staat erop, naam wijkt af" of "Niet gevonden". Oscar blijft zelf klikken; later kan een boeking met een exacte match automatisch worden goedgekeurd.
+4. Een optioneel veld voor een dealerreferentie of klantnummer kan op dezelfde manier: een nullable kolom in `boekingen`, een veld in `customerDetailsSchema` en een extra kolom in de lijst.

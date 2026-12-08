@@ -1,8 +1,8 @@
 // Mailing in the dashboard, end to end through the real screens and the test API (file transport,
 // fake RDW, test database). The send logic itself is covered in detail by the API tests.
 import { eq } from 'drizzle-orm'
-import { test, expect, latestMail, loginAsAdmin, readMails } from './fixtures.js'
-import { createBrand, createDealer, createMailingCustomer, makeMailingTemplatesSendable } from '../helpers/fixtures.js'
+import { test, expect, fillDetails, futureDate, latestMail, loginAsAdmin, readMails, selectDate } from './fixtures.js'
+import { createBrand, createDay, createDealer, createMailingCustomer, makeMailingTemplatesSendable } from '../helpers/fixtures.js'
 import { schema } from '../../server/db/client.js'
 
 const { mailingCustomers } = schema
@@ -326,4 +326,36 @@ test('removing a list on the Opruimen page, after confirmation', async ({ page, 
   await page.getByRole('dialog').getByRole('button', { name: 'Definitief verwijderen' }).click()
   await expect(panel.getByText('Lijst December verwijderd: 2 klanten.')).toBeVisible()
   expect((await db.select().from(mailingCustomers)).map((row) => row.list)).toEqual(['Januari'])
+})
+
+test('a booking through the real customer page stops the series and shows in Te controleren', async ({ page, db, browser }) => {
+  const { cupra, dealer, code, location } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  const date = futureDate(6)
+  await createDay(db, { date, locationId: location.id })
+  const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Jan', lastName: 'de Vries', email: 'jan@voorbeeld.nl', licensePlate: 'AB123C', list: 'December' })
+  await loginAsAdmin(page, '/beheer/mailing')
+  await page.getByRole('checkbox', { name: 'Selecteer Jan de Vries' }).check()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Verstuur 1 uitnodiging' }).click()
+  await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('1')
+
+  // The customer books through the link, in a separate browser context.
+  const customerContext = await browser.newContext()
+  const customerPage = await customerContext.newPage()
+  await customerPage.goto(`/datuminplannen/${code}`)
+  await selectDate(customerPage, date)
+  await customerPage.getByRole('button', { name: '09:00 tot 10:15' }).click()
+  await fillDetails(customerPage, { 'E-mailadres': 'ander@voorbeeld.nl', 'Kenteken van uw nieuwe auto': 'ab123c' })
+  await customerPage.getByLabel(/Ik ga akkoord met de/).check()
+  await customerPage.getByRole('button', { name: 'Afspraak reserveren' }).click()
+  await expect(customerPage.getByRole('heading', { name: 'Uw afspraak is gereserveerd' })).toBeVisible()
+  await customerContext.close()
+
+  await expect.poll(async () => (await db.select().from(schema.bookings)).length).toBe(1)
+  await page.goto(`/beheer/mailing/klanten/${customer.id}`)
+  await expect(page.getByText('Ingepland', { exact: true })).toBeVisible()
+  await expect(page.getByText('Geen, de klant heeft een afspraak ingepland.')).toBeVisible()
+  await page.goto('/beheer')
+  await expect(page.getByTestId('mailinglijst')).toHaveText('Staat in lijst: Jan de Vries (December). Naam komt overeen.')
 })

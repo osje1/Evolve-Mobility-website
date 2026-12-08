@@ -1,4 +1,5 @@
 // Dashboard: booking lists, details, status changes, notes, mails, CSV export and day plan.
+import { mailingMatches } from '../../mailing/review.js'
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from 'drizzle-orm'
 import { bookingEvents, bookingMails, bookings, brands, dealers, locations } from '../../db/schema.js'
 import { sendBookingMail } from '../notifications.js'
@@ -116,9 +117,15 @@ export async function pendingReview(db) {
     db,
     rows.map((row) => row.booking.id),
   )
+  const items = rows.map((row) => toAdminBooking(row, failed))
+  // Display only: whether the booking is on the dealer's mailing list. Never approves or rejects anything.
+  const matches = await mailingMatches(
+    db,
+    items.map((item) => ({ id: item.id, dealerId: item.dealer.id, licensePlate: item.licensePlate, email: item.email, firstName: item.firstName, lastName: item.lastName })),
+  )
   const groups = []
-  for (const row of rows) {
-    const item = toAdminBooking(row, failed)
+  for (const item of items) {
+    item.mailing = matches.get(item.id) ?? null
     let group = groups.find((entry) => entry.dealer.id === item.dealer.id)
     if (!group) {
       group = { dealer: item.dealer, bookings: [] }

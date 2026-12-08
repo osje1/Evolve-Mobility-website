@@ -68,3 +68,23 @@ Opzet:
 - **Geen tracking:** geen open- of kliktracking en geen verkorte links. De knop gaat direct naar `/datuminplannen/<code>`.
 - **Afzender:** `Evolve Mobility <training@mail.evolvemobility.nl>`, antwoorden naar `info@evolvemobility.nl`. Beide staan op één plek: `shared/config.js`.
 - **Testklok:** `createApp` weigert een ingespoten klok of extra routes als `VERCEL_ENV=production`. De klok bestaat alleen in de lokale testserver (`node scripts/dev-api.mjs --test`).
+
+### Verzenden, statussen en log (fase 5)
+
+- Selecteren met vinkjes of "Alles in deze filter". Het bevestigingsvenster toont het aantal, wie wordt overgeslagen en waarom, de template per merk, een voorbeeld en hoe het maximum per dag de mails verdeelt. Testmail naar uzelf kan vanuit hetzelfde venster.
+- Alleen klanten met status Nieuw worden in de wachtrij gezet. Een dubbele klik of een tweede keer versturen doet niets extra.
+- Het verzendlog toont de laatste 500 mails, met een filter op status en een CSV van alles.
+
+### Afmelden, bounces en opruimen (fase 6)
+
+- De afmeldpagina `/afmelden/<token>` staat op noindex. Openen verandert niets; alleen de knop meldt af (POST). Mailprogramma's gebruiken de one-click header, ook een POST.
+- Een afmelding stopt alle klantregels met hetzelfde adres, bij elke dealer.
+- Webhook: harde bounce of onderdrukt adres geeft "E-mail onbruikbaar". Een spammelding telt als afmelding. Een zachte bounce doet niets. Mails die naar het beheeradres zijn omgeleid, worden genegeerd.
+- Opruimen (pagina Opruimen, met bevestiging): klanten zonder toevoeging, mail of afspraak in het gekozen aantal maanden (standaard 6), plus hun log. Daarnaast "Lijst verwijderen". Opruimen gebeurt nooit automatisch.
+- De privacyverklaring heeft een nieuwe alinea, gemarkeerd als concepttekst.
+
+### Koppeling met boekingen (fase 7)
+
+- Ingepland: dezelfde dealer heeft een boeking met status te controleren of goedgekeurd, met hetzelfde kenteken of hetzelfde e-mailadres. Een match alleen op e-mailadres staat apart vermeld ("op e-mail").
+- Bij Te controleren staat per boeking "Staat in lijst: naam (lijst). Naam komt overeen" of "Naam wijkt af", of "Niet in de mailinglijst". Dit verschijnt alleen bij dealers met een mailinglijst. Het is alleen informatie: het systeem keurt nooit zelf goed of af.
+

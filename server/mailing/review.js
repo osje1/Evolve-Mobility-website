@@ -14,6 +14,8 @@ export async function mailingMatches(db, bookings) {
     from mailing_klanten where dealer_id = any(${sql.param(dealerIds)}::int[])`)
   for (const booking of bookings) {
     const candidates = rows.filter((row) => row.dealer_id === booking.dealerId)
+    // A dealer without a mailing list: nothing to show.
+    if (candidates.length === 0) continue
     const byPlate = candidates.find((row) => row.kenteken === booking.licensePlate)
     const byEmail = byPlate ? null : candidates.find((row) => booking.email && row.email === String(booking.email).toLowerCase())
     const row = byPlate ?? byEmail

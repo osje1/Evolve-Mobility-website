@@ -167,8 +167,8 @@ Zie `docs/mailing.md` voor het plan en alle gemaakte keuzes.
 - [x] Fase 3: templates (testmails per type naar info@evolvemobility.nl verstuurd)
 - [x] Fase 4: verzendlogica en cron
 - [x] Fase 5: selecteren en verzenden, statussen, log, instellingen
-- [ ] Fase 6: afmelden, bounces, opruimen, privacy
-- [ ] Fase 7: koppeling met boekingen, weergave bij Te controleren, eindcontrole
+- [x] Fase 6: afmelden, bounces, opruimen, privacy
+- [x] Fase 7: koppeling met boekingen, weergave bij Te controleren, eindcontrole
 
 ## Wacht op Oscar
 

@@ -37,6 +37,19 @@ function BookingCard({ booking, onApprove, onReject, busy }) {
               <dd>{booking.location.name}</dd>
             </div>
           </dl>
+          {booking.mailing && (
+            <p className="mt-2 text-sm" data-testid="mailinglijst">
+              {booking.mailing.found ? (
+                <span className={booking.mailing.nameMatches ? 'text-emerald-800' : 'text-flare-800'}>
+                  Staat in lijst: {booking.mailing.name || 'zonder naam'}
+                  {booking.mailing.list ? ` (${booking.mailing.list})` : ''}
+                  {booking.mailing.by === 'email' ? ', gevonden op e-mailadres' : ''}. {booking.mailing.nameMatches ? 'Naam komt overeen.' : 'Naam wijkt af.'}
+                </span>
+              ) : (
+                <span className="text-ink-600">Niet in de mailinglijst.</span>
+              )}
+            </p>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {booking.mailFailed && <MailFailedBadge />}
             <Link to={`/beheer/boekingen/${booking.id}`} className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">

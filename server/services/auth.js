@@ -57,15 +57,20 @@ export async function verifyLoginToken(db, token, now) {
     .returning({ id: loginLinks.id })
   if (!used) return null
 
+  const sessionToken = await createSession(db, now)
+  // Housekeeping: expired links and sessions are of no use anymore.
+  const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000)
+  await db.delete(loginLinks).where(or(lt(loginLinks.expiresAt, dayAgo), lt(loginLinks.usedAt, dayAgo)))
+  await db.delete(sessions).where(lt(sessions.expiresAt, now))
+  return sessionToken
+}
+
+export async function createSession(db, now) {
   const sessionToken = randomToken(32)
   await db.insert(sessions).values({
     tokenHash: keyedHash(sessionToken),
     expiresAt: new Date(now.getTime() + SESSION_DAYS * 24 * 3600 * 1000),
   })
-  // Housekeeping: expired links and sessions are of no use anymore.
-  const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000)
-  await db.delete(loginLinks).where(or(lt(loginLinks.expiresAt, dayAgo), lt(loginLinks.usedAt, dayAgo)))
-  await db.delete(sessions).where(lt(sessions.expiresAt, now))
   return sessionToken
 }
 

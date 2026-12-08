@@ -66,4 +66,21 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect.soft(overflow, `horizontal overflow on new dealer form at ${width}`).toBeLessThanOrEqual(0)
   }
+
+  // Security page during setup, and the login page with e-mail address and code.
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/beheer/beveiliging')
+    await page.getByRole('button', { name: /Authenticator instellen|Opnieuw instellen/ }).click()
+    await expect(page.getByRole('img', { name: 'QR-code voor de authenticator app' })).toBeVisible()
+    await page.screenshot({ path: `screenshots/beheer-beveiliging-${width}.png`, fullPage: true })
+  }
+  await page.getByRole('button', { name: 'Uitloggen' }).click()
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/beheer/inloggen')
+    await expect(page.getByRole('form', { name: 'Inloggen met code' })).toBeVisible()
+    await page.screenshot({ path: `screenshots/beheer-inloggen-${width}.png`, fullPage: true })
+  }
 })
+

@@ -4,6 +4,7 @@ import {
   pgTable,
   serial,
   integer,
+  bigint,
   text,
   boolean,
   date,
@@ -221,3 +222,14 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 )
+
+// Authenticator app (TOTP) for the dashboard login. One row (id 1): there is one admin.
+// Secrets are stored encrypted with ACCESS_CODE_KEY. lastStep blocks reuse of a code.
+export const authenticators = pgTable('beheer_authenticator', {
+  id: integer('id').primaryKey(),
+  secretEncrypted: text('geheim_versleuteld'),
+  pendingSecretEncrypted: text('nieuw_geheim_versleuteld'),
+  lastStep: bigint('laatste_stap', { mode: 'number' }).notNull().default(-1),
+  activatedAt: timestamp('geactiveerd_op', { withTimezone: true }),
+  pendingCreatedAt: timestamp('nieuw_aangemaakt_op', { withTimezone: true }),
+})

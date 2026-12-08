@@ -10,5 +10,5 @@ export function testDb() {
 export async function truncateAll(db) {
   assertTestDatabase(process.env.DATABASE_URL)
   await db.execute(sql`truncate table boeking_gebeurtenissen, boeking_mails, boekingen, beschikbaarheidsdagen,
-    vestigingen, dealer_merken, dealers, merken, inloglinks, sessies, ratelimits restart identity cascade`)
+    vestigingen, dealer_merken, dealers, merken, inloglinks, sessies, ratelimits, beheer_authenticator restart identity cascade`)
 }

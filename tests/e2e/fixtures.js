@@ -116,6 +116,7 @@ export async function loginAsAdmin(page, startPath = '/beheer') {
   const before = (await readMails()).length
   await page.goto(startPath)
   await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Stuur een inloglink per e-mail' }).click()
   await page.getByLabel('E-mailadres').fill('info@evolvemobility.nl')
   await page.getByRole('button', { name: 'Stuur inloglink' }).click()
   await expect(page.getByText('Als dit adres bekend is, is er een inloglink verstuurd.')).toBeVisible()

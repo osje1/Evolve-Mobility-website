@@ -9,6 +9,7 @@ const NAV = [
   { to: '/beheer/boekingen', label: 'Boekingen' },
   { to: '/beheer/dealers', label: 'Dealers en merken' },
   { to: '/beheer/opruimen', label: 'Opruimen' },
+  { to: '/beheer/beveiliging', label: 'Beveiliging' },
 ]
 
 async function logout() {

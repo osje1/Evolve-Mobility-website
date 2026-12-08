@@ -11,6 +11,7 @@ const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
 const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
 const DealersPage = lazy(() => import('./DealersPage.jsx'))
 const CleanupPage = lazy(() => import('./CleanupPage.jsx'))
+const SecurityPage = lazy(() => import('./SecurityPage.jsx'))
 
 // Checks the session once; without one the user goes to the login page and returns afterwards.
 function RequireSession({ children }) {
@@ -65,6 +66,7 @@ function AdminApp() {
         <Route path="dagplanning/:date" element={<Suspense fallback={null}><DayPlanPage /></Suspense>} />
         <Route path="dealers" element={<Suspense fallback={null}><DealersPage /></Suspense>} />
         <Route path="opruimen" element={<Suspense fallback={null}><CleanupPage /></Suspense>} />
+        <Route path="beveiliging" element={<Suspense fallback={null}><SecurityPage /></Suspense>} />
         <Route path="*" element={<p className="text-ink-700">Pagina niet gevonden.</p>} />
       </Route>
     </Routes>

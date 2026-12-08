@@ -129,6 +129,15 @@ Opgemerkt: een keer duurde het ophalen van de dealers in een testrun langer dan 
 
 Getest: `npm test` met 71 unit, 81 API en 53 end to end tests groen. Nieuw getest: brandstofindeling (elektrisch, plug-in, hybride, benzine, diesel, LPG, waterstof), leesbare merk- en modelnamen, de opzoekroutes (gevonden, onbekend, onbereikbaar, ongeldig, foute dealerlink, limiet van 60 per uur), dat de klant geen brandstof te zien krijgt, opslaan na het boeken, opnieuw ophalen, mail met de auto, wissen bij opruimen, het formulier in de browser (adres en auto vullen zich, onbekend adres of kenteken houdt niet tegen, ontbrekend huisnummer bij het veld, merk automatisch gekozen) en de symbolen in het dashboard. Een keer tegen de echte RDW gecontroleerd met willekeurige kentekens: Tesla Model 3 elektrisch, Volvo V60 en Mercedes C 350 e plug-in hybride, Honda Insight hybride, Ford Fiesta benzine.
 
+## Inloggen met een authenticator app (8 december 2026)
+
+- Pagina **Beveiliging** in het dashboard: QR-code scannen (of sleutel invoeren, of op de telefoon direct openen in de app), code invullen, klaar. Opnieuw instellen voor een nieuwe telefoon en uitzetten kan daar ook.
+- Inlogscherm: standaard e-mailadres en code uit de app; het adres wordt op het apparaat onthouden. Inloglink per e-mail blijft als reserve.
+- Database: nieuwe tabel `beheer_authenticator` (migratie `0003`), toegepast op `neondb`.
+- Lokale proefomgeving gebruikt voortaan `evolve_proef`. Let op: bij het testen van deze wijziging zijn de lokale proefgegevens in `evolve_test` gewist (de tests resetten die database); `neondb` is niet geraakt.
+
+Getest: 79 unit, 92 API en 55 end to end tests groen. Nieuw: TOTP tegen de RFC testwaarden, base32, het venster van een tijdstap, hergebruik van een code (ook bij gelijktijdige verzoeken), instellen en bevestigen, verlopen instelling, oude authenticator blijft werken tot de nieuwe bevestigd is, gelijke foutmelding, grenzen per apparaat en per dag, uitzetten, 401 zonder sessie, 403 van een andere herkomst, en de hele flow in de browser (instellen, uitloggen, inloggen met e-mailadres en code, adres onthouden).
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel

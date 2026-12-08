@@ -37,6 +37,9 @@ export const RATE_LIMITS = Object.freeze({
   verifyPerIp: { limit: 20, windowSeconds: 60 * 60 },
   // Address and license plate lookups from the booking form (each change of postcode or plate is one lookup).
   lookupPerIp: { limit: 60, windowSeconds: 60 * 60 },
+  // Authenticator codes: attempts per device, and wrong codes per day in total (after that only the mail link works).
+  totpPerIp: { limit: 5, windowSeconds: 15 * 60 },
+  totpFailuresPerDay: { limit: 10, windowSeconds: 24 * 60 * 60 },
 })
 
 export const LOGIN_LINK_MINUTES = 15

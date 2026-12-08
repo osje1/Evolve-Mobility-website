@@ -1,4 +1,26 @@
 {
+  "redirects": [
+    {
+      "source": "/dashboard",
+      "destination": "/beheer",
+      "permanent": false
+    },
+    {
+      "source": "/dashboard/(.*)",
+      "destination": "/beheer/$1",
+      "permanent": false
+    },
+    {
+      "source": "/Dashboard",
+      "destination": "/beheer",
+      "permanent": false
+    },
+    {
+      "source": "/Dashboard/(.*)",
+      "destination": "/beheer/$1",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

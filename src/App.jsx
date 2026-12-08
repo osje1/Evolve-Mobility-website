@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route, useParams } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
 
@@ -35,6 +35,13 @@ function Site() {
   )
 }
 
+// Easy to remember address for the dashboard (www.evolvemobility.nl/dashboard). On Vercel vercel.json
+// redirects it before the page loads; this route does the same during local development.
+function DashboardRedirect() {
+  const rest = useParams()['*']
+  return <Navigate to={rest ? `/beheer/${rest}` : '/beheer'} replace />
+}
+
 function App() {
   return (
     <>
@@ -44,6 +51,8 @@ function App() {
           <Route path="/datuminplannen/:code" element={<BookingPage />} />
           <Route path="/privacyverklaring" element={<PrivacyPage />} />
           <Route path="/beheer/*" element={<AdminApp />} />
+          <Route path="/dashboard/*" element={<DashboardRedirect />} />
+          <Route path="/Dashboard/*" element={<DashboardRedirect />} />
           <Route path="*" element={<Site />} />
         </Routes>
       </Suspense>

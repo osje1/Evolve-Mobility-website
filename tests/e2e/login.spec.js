@@ -74,3 +74,12 @@ test('setting up an authenticator once, then logging in with e-mail address and 
   await page.getByRole('button', { name: 'Uitloggen' }).click()
   await expect(page.getByRole('form', { name: 'Inloggen met code' }).getByLabel('E-mailadres')).toHaveValue('info@evolvemobility.nl')
 })
+
+test('www.evolvemobility.nl/dashboard leads to the dashboard login', async ({ page, consoleGuard }) => {
+  consoleGuard.allow(/status of 401/)
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/beheer\/inloggen/)
+  await expect(page.getByRole('form', { name: 'Inloggen met code' })).toBeVisible()
+  await page.goto('/Dashboard')
+  await expect(page).toHaveURL(/\/beheer\/inloggen/)
+})

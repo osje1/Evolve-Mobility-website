@@ -5,7 +5,7 @@ Dit document beschrijft hoe het reserveersysteem werkt, hoe je het lokaal draait
 ## Onderdelen
 
 - Klantpagina: `/datuminplannen/<toegangscode>`, een link per dealer.
-- Dashboard: `/beheer`, inloggen met een inloglink per e-mail.
+- Dashboard: `/beheer`, ook bereikbaar via `www.evolvemobility.nl/dashboard` (doorverwijzing in `vercel.json` en in `src/App.jsx`, nergens op de site gelinkt). Inloggen met e-mailadres en authenticator code, of met een inloglink per e-mail.
 - Privacyverklaring: `/privacyverklaring`.
 - API: Vercel serverless function in `api/`, met de logica in `server/`.
 - Gedeelde code voor browser en server: `shared/` (configuratie, tijdzone, validatie, opmaak).

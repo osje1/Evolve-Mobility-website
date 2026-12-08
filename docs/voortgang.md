@@ -147,6 +147,16 @@ Gecontroleerd en waar nodig aangepast:
 - Tests: 79 unit, 92 API en 59 end to end tests groen; build zonder waarschuwingen.
 - Echte doorloop op de lokale proefomgeving met de echte PDOK, RDW en mail: dealer met adres via postcode, dag in de agenda via merk, boeking met echt kenteken (Mercedes-Benz EQA, elektrisch herkend), mails verzonden, auto met stekkersymbool in het dashboard. Daarna alles opgeruimd.
 
+## Live gezet (8 december 2026)
+
+Op verzoek van Oscar:
+- In Vercel toegevoegd (type Config): `ADMIN_EMAIL`, `SESSION_SECRET` (nieuw, anders dan lokaal) en `ACCESS_CODE_KEY` (gelijk aan lokaal, gecontroleerd met een vingerafdruk) voor Production, Preview en Development; `APP_BASE_URL=https://www.evolvemobility.nl` voor Production.
+- Alle migraties op `neondb` (4), 103 merken, geen dealers of boekingen.
+- `boekingssysteem` gemerged naar `main` en gepusht; productie gebouwd.
+- Live gecontroleerd: bestaande pagina's 200, `/dashboard` stuurt door naar `/beheer`, noindex en beveiligingsheaders op beheer-, klant- en privacypagina's, API 401 zonder inlog, 403 van een andere herkomst, 404 bij een foute code, inlogverzoek werkt op het echte domein, geen fouten in de browser, sitemap en robots.txt noemen het systeem niet.
+
+Nog te doen door Oscar: inloggen via `www.evolvemobility.nl/dashboard` (eerst met een link per e-mail), daarna onder Beveiliging de authenticator instellen, echte dealers en dagen toevoegen, de privacytekst afmaken, verwerkersafspraken met dealers, en Vercel Pro voordat klanten een link krijgen.
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel

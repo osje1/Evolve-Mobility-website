@@ -53,7 +53,7 @@ const mails = [
 ]
 
 for (const mail of mails) {
-  const message = { ...mail, to: RECIPIENT, subject: `[Test] ${mail.subject}` }
+  const message = { ...mail, to: RECIPIENT, subject: `[${process.env.TEST_LABEL ?? 'Test'}] ${mail.subject}` }
   if (message.to !== RECIPIENT) throw new Error('Refusing to send to another address')
   const result = await sendMail(message)
   console.log(`${result.ok ? 'verzonden' : 'MISLUKT'}: ${message.subject}${result.ok ? '' : ` (${result.error})`}`)

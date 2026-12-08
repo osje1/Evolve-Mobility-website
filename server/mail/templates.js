@@ -11,13 +11,16 @@ const COLORS = {
   page: '#0A0B0E',
   card: '#121419',
   border: '#282C34',
-  text: '#E7E9EC',
+  text: '#FFFFFF',
   heading: '#FFFFFF',
-  muted: '#9AA1AB',
+  muted: '#C7CBD1',
   link: '#FF7D33',
   button: '#F2611A',
   panel: '#1C1F25',
 }
+// Text colour set twice: mail apps that rewrite "color" in their dark mode usually leave
+// -webkit-text-fill-color alone.
+const ink = (color) => `color:${color};-webkit-text-fill-color:${color};`
 const FONT = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 const HEADING_FONT = "'Space Grotesk', Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 
@@ -35,21 +38,21 @@ function paragraphs(text) {
 }
 
 function p(html) {
-  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;color:${COLORS.text};">${html}</p>`
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;${ink(COLORS.text)}">${html}</p>`
 }
 
 function heading(text) {
-  return `<h1 style="margin:0 0 20px;font-family:${HEADING_FONT};font-size:24px;line-height:1.3;font-weight:600;color:${COLORS.heading};">${escapeHtml(text)}</h1>`
+  return `<h1 style="margin:0 0 20px;font-family:${HEADING_FONT};font-size:24px;line-height:1.3;font-weight:600;${ink(COLORS.heading)}">${escapeHtml(text)}</h1>`
 }
 
 function link(href, label = href) {
-  return `<a href="${escapeHtml(href)}" style="color:${COLORS.link};font-weight:600;text-decoration:underline;">${escapeHtml(label)}</a>`
+  return `<a href="${escapeHtml(href)}" style="${ink(COLORS.link)}font-weight:600;text-decoration:underline;">${escapeHtml(label)}</a>`
 }
 
 // White text on the site's orange: 18px bold counts as large text, which keeps the contrast sufficient.
 function button(href, label) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td bgcolor="${COLORS.button}" style="border-radius:999px;background:${COLORS.button};">
-<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
+<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;${ink('#FFFFFF')}text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
 </td></tr></table>`
 }
 
@@ -58,12 +61,12 @@ function detailsTable(rows) {
   const body = rows
     .map(
       ([label, value]) => `<tr>
-<td style="padding:8px 12px 8px 0;vertical-align:top;font-family:${FONT};font-size:14px;line-height:1.5;color:${COLORS.muted};white-space:nowrap;">${escapeHtml(label)}</td>
-<td style="padding:8px 0;vertical-align:top;font-family:${FONT};font-size:15px;line-height:1.5;color:${COLORS.heading};">${value}</td>
+<td style="padding:8px 12px 8px 0;vertical-align:top;font-family:${FONT};font-size:14px;line-height:1.5;${ink(COLORS.muted)}white-space:nowrap;">${escapeHtml(label)}</td>
+<td style="padding:8px 0;vertical-align:top;font-family:${FONT};font-size:15px;line-height:1.5;${ink(COLORS.heading)}">${value}</td>
 </tr>`,
     )
     .join('')
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panel}" style="margin:0 0 24px;background:${COLORS.panel};border:1px solid ${COLORS.border};border-radius:16px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panel}" style="margin:0 0 24px;background:${COLORS.panel};background-image:linear-gradient(${COLORS.panel},${COLORS.panel});border:1px solid ${COLORS.border};border-radius:16px;">
 <tr><td style="padding:16px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table></td></tr></table>`
 }
 
@@ -79,22 +82,24 @@ function layout({ title, preheader, content }) {
 <title>${escapeHtml(title)}</title>
 <style>
 :root { color-scheme: dark; supported-color-schemes: dark; }
+[data-ogsc] p, [data-ogsc] h1, [data-ogsc] td { color: ${COLORS.text} !important; }
+[data-ogsc] a { color: ${COLORS.link} !important; }
 /* Phones turn addresses and dates into blue links, which are hard to read on dark: keep the text colour. */
 a[x-apple-data-detectors], u + #body a { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
 </style>
 </head>
-<body id="body" bgcolor="${COLORS.page}" style="margin:0;padding:0;background:${COLORS.page};">
+<body id="body" bgcolor="${COLORS.page}" style="margin:0;padding:0;background:${COLORS.page};background-image:linear-gradient(${COLORS.page},${COLORS.page});">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.page}" style="background:${COLORS.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.page}" style="background:${COLORS.page};background-image:linear-gradient(${COLORS.page},${COLORS.page});">
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
-<tr><td bgcolor="#000000" style="background:#000000;border:1px solid ${COLORS.border};border-bottom:0;border-radius:20px 20px 0 0;padding:24px 28px;">
-<img src="${escapeHtml(process.env.MAIL_LOGO_URL ?? MAIL_LOGO_URL)}" width="164" height="24" alt="Evolve Mobility" style="display:block;border:0;height:24px;width:164px;color:#FFFFFF;font-family:${HEADING_FONT};font-size:18px;font-weight:600;">
+<tr><td bgcolor="#000000" style="background:#000000;background-image:linear-gradient(#000000,#000000);border:1px solid ${COLORS.border};border-bottom:0;border-radius:20px 20px 0 0;padding:24px 28px;">
+<img src="${escapeHtml(process.env.MAIL_LOGO_URL ?? MAIL_LOGO_URL)}" width="164" height="24" alt="Evolve Mobility" style="display:block;border:0;height:24px;width:164px;${ink('#FFFFFF')}font-family:${HEADING_FONT};font-size:18px;font-weight:600;">
 </td></tr>
-<tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.border};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px;">
+<tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};background-image:linear-gradient(${COLORS.card},${COLORS.card});border:1px solid ${COLORS.border};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px;">
 ${content}
 </td></tr>
-<tr><td style="padding:20px 28px;font-family:${FONT};font-size:13px;line-height:1.5;color:${COLORS.muted};text-align:center;">
+<tr><td style="padding:20px 28px;font-family:${FONT};font-size:13px;line-height:1.5;${ink(COLORS.muted)}text-align:center;">
 Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}
 </td></tr>
 </table>
@@ -110,7 +115,7 @@ function locationLines(location) {
 
 function locationHtml(location) {
   const lines = locationLines(location).map(escapeHtml).join('<br>')
-  return location.directions ? `${lines}<br><span style="color:${COLORS.muted};">${paragraphs(location.directions)}</span>` : lines
+  return location.directions ? `${lines}<br><span style="${ink(COLORS.muted)}">${paragraphs(location.directions)}</span>` : lines
 }
 
 function locationText(location) {

@@ -112,4 +112,15 @@ describe('mail templates', () => {
     }
     expect(all[6].html).toContain('background:#F2611A')
   })
+
+  it('never use dark text: every paragraph, heading, cell link and text colour is light', () => {
+    const brightness = (hex) => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k], 0)
+    for (const mail of all) {
+      const textColors = [...mail.html.matchAll(/(?<![-\w])(?:-webkit-text-fill-color|color):\s*(#[0-9A-Fa-f]{6})/g)].map((match) => match[1])
+      expect(textColors.length).toBeGreaterThan(0)
+      for (const color of textColors) expect(brightness(color), color).toBeGreaterThan(120)
+      for (const tag of mail.html.match(/<(p|h1|a)\s[^>]*>/g)) expect(tag).toContain('-webkit-text-fill-color:')
+    }
+  })
 })
+

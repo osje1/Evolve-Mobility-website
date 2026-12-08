@@ -233,3 +233,146 @@ export const authenticators = pgTable('beheer_authenticator', {
   activatedAt: timestamp('geactiveerd_op', { withTimezone: true }),
   pendingCreatedAt: timestamp('nieuw_aangemaakt_op', { withTimezone: true }),
 })
+
+// Mailing: invitations and reminders for customers on a dealer's list. Statuses are derived from the
+// columns below (see server/mailing/status.js), so there is no separate status column to keep in sync.
+export const mailingCustomers = pgTable(
+  'mailing_klanten',
+  {
+    id: serial('id').primaryKey(),
+    dealerId: integer('dealer_id')
+      .notNull()
+      .references(() => dealers.id, { onDelete: 'restrict' }),
+    brandId: integer('merk_id')
+      .notNull()
+      .references(() => brands.id, { onDelete: 'restrict' }),
+    firstName: text('voornaam'),
+    lastName: text('achternaam'),
+    // Lower case and trimmed. email_hash is the peppered hash used for unsubscribes and the per day limit.
+    email: text('email').notNull(),
+    emailHash: text('email_hash').notNull(),
+    licensePlate: text('kenteken').notNull(),
+    list: text('lijst').notNull().default(''),
+    rdwStatus: text('rdw_status'),
+    rdwBrand: text('rdw_merk'),
+    rdwModel: text('rdw_model'),
+    rdwFuel: text('rdw_brandstof'),
+    rdwElectric: boolean('rdw_elektrisch'),
+    rdwRegisteredOn: date('rdw_datum_tenaamstelling', { mode: 'string' }),
+    rdwCheckedAt: timestamp('rdw_opgehaald_op', { withTimezone: true }),
+    // Series state: the next step to send and when, the last step sent and when.
+    nextStep: text('volgende_stap'),
+    nextSendAt: timestamp('volgende_verzending_op', { withTimezone: true }),
+    lastStep: text('laatste_stap'),
+    lastSentAt: timestamp('laatste_verzending_op', { withTimezone: true }),
+    // handmatig, afgemeld, klacht, onbruikbaar. Null while the series may continue.
+    stopReason: text('gestopt_reden'),
+    stoppedAt: timestamp('gestopt_op', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('mailing_klanten_dealer_kenteken_uniek').on(t.dealerId, t.licensePlate),
+    index('mailing_klanten_email_hash_idx').on(t.emailHash),
+    index('mailing_klanten_lijst_idx').on(t.list),
+    index('mailing_klanten_volgende_idx').on(t.nextSendAt).where(sql`${t.nextStep} is not null`),
+    check('mailing_klanten_stap_geldig', sql`${t.nextStep} is null or ${t.nextStep} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`),
+    check(
+      'mailing_klanten_laatste_stap_geldig',
+      sql`${t.lastStep} is null or ${t.lastStep} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`,
+    ),
+    check(
+      'mailing_klanten_reden_geldig',
+      sql`${t.stopReason} is null or ${t.stopReason} in ('handmatig', 'afgemeld', 'klacht', 'onbruikbaar')`,
+    ),
+  ],
+)
+
+// Templates per brand and step. brand_id null is the Standaard template that applies without an own one.
+export const mailingTemplates = pgTable(
+  'mailing_templates',
+  {
+    id: serial('id').primaryKey(),
+    brandId: integer('merk_id').references(() => brands.id, { onDelete: 'cascade' }),
+    step: text('stap').notNull(),
+    subject: text('onderwerp').notNull(),
+    body: text('tekst').notNull(),
+    buttonText: text('knoptekst').notNull(),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('mailing_templates_merk_stap_uniek').on(sql`coalesce(${t.brandId}, 0)`, t.step),
+    check('mailing_templates_stap_geldig', sql`${t.step} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`),
+  ],
+)
+
+// Send log and the basis for idempotency: at most one row per customer and step that holds the step
+// (bezig, verzonden, onbekend), and at most one per address per day.
+export const mailingSends = pgTable(
+  'mailing_verzendingen',
+  {
+    id: serial('id').primaryKey(),
+    customerId: integer('klant_id')
+      .notNull()
+      .references(() => mailingCustomers.id, { onDelete: 'cascade' }),
+    step: text('stap').notNull(),
+    // Snapshot of what was sent (variables filled in), so a retry sends exactly the same mail.
+    subject: text('onderwerp').notNull(),
+    body: text('tekst').notNull(),
+    buttonText: text('knoptekst').notNull(),
+    link: text('link').notNull(),
+    // bezig: claimed, being sent. verzonden. mislukt: refused by the mail service (the step stays due).
+    // onbekend: claimed long ago without a result; treated as sent so a customer never gets a mail twice.
+    status: text('status').notNull(),
+    error: text('fout'),
+    resendId: text('resend_id'),
+    // True when the mail went to the admin address instead of the customer (outside production).
+    redirected: boolean('omgeleid').notNull().default(false),
+    plannedFor: timestamp('gepland_voor', { withTimezone: true }),
+    claimedAt: timestamp('geclaimd_op', { withTimezone: true }).notNull(),
+    sentAt: timestamp('verzonden_op', { withTimezone: true }),
+    // Amsterdam date of the claim, for the daily limit and the one mail per address per day rule.
+    day: date('dag', { mode: 'string' }).notNull(),
+    emailHash: text('email_hash').notNull(),
+  },
+  (t) => [
+    uniqueIndex('mailing_verzendingen_klant_stap_uniek')
+      .on(t.customerId, t.step)
+      .where(sql`${t.status} in ('bezig', 'verzonden', 'onbekend')`),
+    uniqueIndex('mailing_verzendingen_adres_dag_uniek')
+      .on(t.emailHash, t.day)
+      .where(sql`${t.status} in ('bezig', 'verzonden', 'onbekend')`),
+    index('mailing_verzendingen_klant_idx').on(t.customerId),
+    index('mailing_verzendingen_dag_idx').on(t.day),
+    index('mailing_verzendingen_resend_idx').on(t.resendId),
+    check('mailing_verzendingen_status_geldig', sql`${t.status} in ('bezig', 'verzonden', 'mislukt', 'onbekend')`),
+    check('mailing_verzendingen_stap_geldig', sql`${t.step} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`),
+  ],
+)
+
+// One row (id 1) with the mailing settings and the emergency stop.
+export const mailingSettings = pgTable(
+  'mailing_instellingen',
+  {
+    id: integer('id').primaryKey(),
+    paused: boolean('gepauzeerd').notNull().default(false),
+    reminder1Enabled: boolean('herinnering_1_aan').notNull().default(true),
+    reminder1Days: integer('herinnering_1_dagen').notNull().default(7),
+    reminder2Enabled: boolean('herinnering_2_aan').notNull().default(true),
+    reminder2Days: integer('herinnering_2_dagen').notNull().default(14),
+    sendTime: text('verzendtijd').notNull().default('10:00'),
+    weekdaysOnly: boolean('alleen_werkdagen').notNull().default(true),
+    dailyLimit: integer('max_per_dag').notNull().default(80),
+    cleanupMonths: integer('opruimen_maanden').notNull().default(6),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('mailing_instellingen_een_rij', sql`${t.id} = 1`)],
+)
+
+// Unsubscribed addresses. Only a peppered hash of the normalised address is kept.
+export const mailingUnsubscribes = pgTable('mailing_afmeldingen', {
+  emailHash: text('email_hash').primaryKey(),
+  // afmelding (link or one click header) or klacht (spam complaint via the webhook).
+  source: text('bron').notNull(),
+  createdAt: createdAt(),
+})

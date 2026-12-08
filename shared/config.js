@@ -68,3 +68,43 @@ export const MAIL_TYPES = Object.freeze({
   REJECTION: 'afwijzing',
   CANCELLATION: 'annulering',
 })
+
+// Mailing (invitations and reminders). Sender and reply-to live here and nowhere else.
+export const MAILING_FROM = 'Evolve Mobility <training@mail.evolvemobility.nl>'
+export const MAILING_REPLY_TO = 'info@evolvemobility.nl'
+export const MAILING_STEPS = Object.freeze(['uitnodiging', 'herinnering_1', 'herinnering_2'])
+export const MAILING_STEP_LABELS = Object.freeze({
+  uitnodiging: 'Uitnodiging',
+  herinnering_1: 'Herinnering 1',
+  herinnering_2: 'Herinnering 2',
+})
+// Defaults for the settings row. The daily limit leaves room for booking mails within Resend's free
+// plan (100 mails per day, 3,000 per month, booking mails included).
+export const MAILING_DEFAULTS = Object.freeze({
+  reminder1Days: 7,
+  reminder2Days: 14,
+  sendTime: '10:00',
+  weekdaysOnly: true,
+  dailyLimit: 80,
+  cleanupMonths: 6,
+})
+// Fixed footer of every mailing mail. {{dealer}} is filled in; the last words become the unsubscribe link.
+export const MAILING_FOOTER = Object.freeze({
+  text: 'U ontvangt deze e-mail in opdracht van uw dealer {{dealer}}, omdat u een nieuwe auto heeft gekocht. Wilt u geen herinneringen meer ontvangen? Meld u dan af via',
+  linkText: 'deze link',
+})
+// Fixed closing below the button of every mailing mail.
+export const MAILING_CLOSING = Object.freeze(['Met vriendelijke groet,', 'Evolve Mobility', 'info@evolvemobility.nl'])
+// Derived statuses of a mailing customer, in the order of the series.
+export const MAILING_STATUS_LABELS = Object.freeze({
+  nieuw: 'Nieuw',
+  wachtrij: 'In wachtrij',
+  uitnodiging: 'Uitnodiging verstuurd',
+  herinnering_1: 'Herinnering 1 verstuurd',
+  herinnering_2: 'Herinnering 2 verstuurd',
+  ingepland: 'Ingepland',
+  afgemeld: 'Afgemeld',
+  gestopt: 'Gestopt',
+  onbruikbaar: 'E-mail onbruikbaar',
+  afgelopen: 'Reeks afgelopen',
+})

@@ -1,7 +1,7 @@
 // Mailing in the dashboard, end to end through the real screens and the test API (file transport,
 // fake RDW, test database). The send logic itself is covered in detail by the API tests.
 import { eq } from 'drizzle-orm'
-import { test, expect, loginAsAdmin } from './fixtures.js'
+import { test, expect, latestMail, loginAsAdmin } from './fixtures.js'
 import { createBrand, createDealer } from '../helpers/fixtures.js'
 import { schema } from '../../server/db/client.js'
 
@@ -109,4 +109,59 @@ test('importing a list pasted from Excel: preview with errors and duplicates, na
     ].sort(),
   )
   await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
+})
+
+test('templates: own text per brand with fallback to Standaard, live preview, test mail and reset', async ({ page, db }) => {
+  const { cupra, volkswagen } = await arrange(db)
+  await loginAsAdmin(page, '/beheer/mailing/templates')
+  await expect(page.getByTestId(`template-${cupra.id}-uitnodiging`)).toContainText('Standaard')
+  await expect(page.getByTestId('template-standaard-uitnodiging')).toContainText('Nog niet compleet')
+
+  await page.getByTestId(`template-${cupra.id}-uitnodiging`).click()
+  await expect(page.getByRole('heading', { name: 'Cupra: Uitnodiging' })).toBeVisible()
+  await expect(page.getByText('Cupra heeft nog geen eigen tekst')).toBeVisible()
+  const preview = page.getByRole('figure', { name: 'Voorbeeld van de mail' })
+  await expect(preview).toContainText('Uw gratis training Elektrisch Rijden voor uw Cupra')
+  await expect(preview).toContainText('Beste Jan,')
+  await expect(preview).toContainText('U ontvangt deze e-mail in opdracht van uw dealer Voorbeelddealer')
+  await expect(page.getByTestId('template-blokkade')).toContainText('[Let op: dit aanbod is geldig')
+
+  // Unknown variable: an error and no saving.
+  await page.getByLabel('Onderwerp', { exact: true }).fill('Training voor {{klantnaam}}')
+  await expect(page.getByText('Onbekende variabele {{klantnaam}}')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Opslaan' })).toBeDisabled()
+
+  await page.getByLabel('Onderwerp', { exact: true }).fill('Uw Cupra training, {{voornaam}}')
+  await page.getByLabel('Tekst', { exact: true }).fill('Beste {{aanhef}},\n\n## Wat u leert\n• Laden\n• Rijhulp\n\nTot snel bij {{dealer}}.')
+  await expect(preview).toContainText('Uw Cupra training, Jan')
+  await expect(preview.getByRole('heading', { name: 'Wat u leert' })).toBeVisible()
+  await expect(preview.getByRole('listitem')).toHaveText(['Laden', 'Rijhulp'])
+  await expect(page.getByTestId('template-blokkade')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Opslaan' }).click()
+  await expect(page.getByText('Opgeslagen.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Testmail naar mezelf' }).click()
+  await expect(page.getByText('Testmail verstuurd naar info@evolvemobility.nl.')).toBeVisible()
+  const mail = await latestMail((item) => item.subject === '[TEST] Uw Cupra training, Jan')
+  expect(mail.to).toBe('info@evolvemobility.nl')
+  expect(mail.text).toContain('Plan uw training in')
+
+  await page.getByRole('link', { name: 'Terug naar templates' }).click()
+  await expect(page.getByTestId(`template-${cupra.id}-uitnodiging`)).toContainText('Eigen tekst')
+  await expect(page.getByTestId(`template-${cupra.id}-herinnering_1`)).toContainText('Standaard')
+  await expect(page.getByTestId(`template-${volkswagen.id}-uitnodiging`)).toContainText('Standaard')
+
+  // Volkswagen still uses the Standaard text; "Kopieer van" takes over the Cupra text without saving.
+  await page.getByTestId(`template-${volkswagen.id}-uitnodiging`).click()
+  await expect(preview).toContainText('Uw gratis training Elektrisch Rijden voor uw Volkswagen')
+  await page.getByLabel('Kopieer van').selectOption({ label: 'Cupra, Uitnodiging' })
+  await page.getByRole('button', { name: 'Overnemen' }).click()
+  await expect(page.getByLabel('Onderwerp', { exact: true })).toHaveValue('Uw Cupra training, {{voornaam}}')
+
+  // Back to Cupra and reset to Standaard.
+  await page.goto(`/beheer/mailing/templates/${cupra.id}/uitnodiging`)
+  await page.getByRole('button', { name: 'Terugzetten naar Standaard' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Terugzetten' }).click()
+  await expect(page.getByText('Cupra gebruikt weer de Standaard tekst.')).toBeVisible()
+  await expect(page.getByLabel('Onderwerp', { exact: true })).toHaveValue('Uw gratis training Elektrisch Rijden voor uw {{merk}}')
 })

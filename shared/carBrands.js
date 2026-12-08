@@ -1,0 +1,25 @@
+// Car brands offered in the dashboard (merken). Seeded into the database by server/seed.js; brands stay
+// manageable in the dashboard (rename, switch off, add). Official spelling, sorted alphabetically.
+export const CAR_BRANDS = [
+  'Abarth', 'Aiways', 'Alfa Romeo', 'Alpina', 'Alpine', 'Aston Martin', 'Audi',
+  'BAIC', 'Bentley', 'BMW', 'Bugatti', 'Buick', 'BYD',
+  'Cadillac', 'Caterham', 'Chevrolet', 'Chrysler', 'Citroën', 'Cupra',
+  'Dacia', 'Daewoo', 'Daihatsu', 'Dodge', 'Donkervoort', 'DS',
+  'Ferrari', 'Fiat', 'Firefly', 'Fisker', 'Ford', 'Forthing',
+  'Genesis', 'GMC', 'GWM',
+  'Honda', 'Hongqi', 'Hummer', 'Hyundai',
+  'Ineos', 'Infiniti', 'Isuzu', 'Iveco',
+  'Jaecoo', 'Jaguar', 'Jeep',
+  'KGM', 'Kia', 'Koenigsegg',
+  'Lada', 'Lamborghini', 'Lancia', 'Land Rover', 'Leapmotor', 'Lexus', 'Lincoln', 'Lotus', 'Lucid', 'Lynk & Co',
+  'Mahindra', 'Maserati', 'Maxus', 'Maybach', 'Mazda', 'McLaren', 'Mercedes-Benz', 'MG', 'Microlino', 'Mini', 'Mitsubishi', 'Morgan',
+  'Nio', 'Nissan',
+  'Omoda', 'Opel', 'Ora',
+  'Pagani', 'Peugeot', 'Polestar', 'Porsche', 'Proton',
+  'RAM', 'Renault', 'Rimac', 'Rolls-Royce', 'Rover',
+  'Saab', 'Seat', 'Škoda', 'Smart', 'Spyker', 'SsangYong', 'Subaru', 'Suzuki',
+  'Tata', 'Tesla', 'Togg', 'Toyota',
+  'VinFast', 'Volkswagen', 'Volvo', 'Voyah',
+  'Xpeng',
+  'Zeekr',
+]

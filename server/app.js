@@ -1,0 +1,100 @@
+// The whole API as one function: (Request) => Response. Used by the Vercel function, the local
+// development server and the API tests.
+import { createDb } from './db/client.js'
+import { HttpError, json, notFound, parseCookies } from './http.js'
+import { logError } from './lib/log.js'
+import { publicRoutes } from './routes/public.js'
+import { sendNewBookingMails } from './services/notifications.js'
+import { enrichBookingVehicle } from './services/vehicle.js'
+import { authRoutes } from './routes/auth.js'
+import { adminRoutes } from './routes/admin.js'
+import { findSession } from './services/auth.js'
+import { SESSION_COOKIE } from '../shared/config.js'
+
+const ROUTE_PARAM = '__route'
+
+// On Vercel every /api/* request is rewritten to /api/router?__route=<rest>, see vercel.json.
+function routePath(url) {
+  const rewritten = url.searchParams.get(ROUTE_PARAM)
+  if (rewritten !== null) return `/api/${rewritten.replace(/^\/+/, '')}`
+  return url.pathname.replace(/\/+$/, '') || '/'
+}
+
+const ADMIN_PREFIX = '/api/beheer'
+const UNAUTHORIZED = { error: 'unauthorized', message: 'U bent niet ingelogd.' }
+const FORBIDDEN_ORIGIN = { error: 'forbidden', message: 'Verzoek geweigerd.' }
+
+// Mutating dashboard requests must come from the dashboard itself (protection against cross site requests,
+// on top of the SameSite cookie). The Origin header is always sent by browsers on POST, PUT, PATCH, DELETE.
+function sameOrigin(request) {
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  if (!origin || !host) return false
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
+export function createApp(options = {}) {
+  const routes = [...publicRoutes, ...authRoutes, ...adminRoutes, ...(options.extraRoutes ?? [])]
+  const ctx = {
+    now: options.now ?? (() => new Date()),
+    connectionString: options.connectionString,
+    // Mails are sent after the booking is committed; a failing mail never undoes the booking.
+    // First the vehicle data (so the notification mail can show the car), then the mails.
+    afterBookingCreated:
+      options.afterBookingCreated ??
+      (async (db, bookingId) => {
+        await enrichBookingVehicle(db, bookingId)
+        await sendNewBookingMails(db, bookingId)
+      }),
+    ...options.ctx,
+  }
+
+  return async function handle(request) {
+    const url = new URL(request.url)
+    const path = routePath(url)
+    const isAdminPath = path === ADMIN_PREFIX || path.startsWith(`${ADMIN_PREFIX}/`)
+    if (isAdminPath && !['GET', 'HEAD'].includes(request.method) && !sameOrigin(request)) {
+      return json(403, FORBIDDEN_ORIGIN)
+    }
+
+    const candidates = routes
+      .map((route) => ({ route, match: route.pattern.exec(path) }))
+      .filter((candidate) => candidate.match)
+    const found = candidates.find((candidate) => candidate.route.method === request.method)
+    // Dashboard routes are closed by default: without a session every /api/beheer path answers 401,
+    // also unknown ones, unless a route is explicitly marked public (login, logout).
+    const needsSession = isAdminPath && !found?.route.public
+    if (!needsSession && !found) {
+      return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
+    }
+
+    const { db, close, ready } = createDb(ctx.connectionString)
+    try {
+      await ready()
+      if (needsSession) {
+        const session = await findSession(db, parseCookies(request)[SESSION_COOKIE], ctx.now())
+        if (!session) return json(401, UNAUTHORIZED)
+        if (!found) {
+          return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
+        }
+      }
+      let params
+      try {
+        params = found.match.slice(1).map(decodeURIComponent)
+      } catch {
+        return notFound()
+      }
+      return await found.route.handler({ request, url, params, db, ctx })
+    } catch (error) {
+      if (error instanceof HttpError) return json(error.status, error.body)
+      logError(`${request.method} ${found?.route.pattern}`, error)
+      return json(500, { error: 'server_error', message: 'Er ging iets mis. Probeer het later opnieuw.' })
+    } finally {
+      await close().catch(() => {})
+    }
+  }
+}

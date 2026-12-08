@@ -1,0 +1,58 @@
+// Local API server that runs exactly the same handler as the Vercel function.
+// Usage: npm run dev:api            (database and settings from .env.local, mails saved to .mail-outbox/)
+//        node scripts/dev-api.mjs --test  (test database, used by the Playwright tests)
+// Vite (npm run dev) forwards /api to this server, see vite.config.js.
+import http from 'node:http'
+import { loadLocalEnv, useTestDatabase } from './env.mjs'
+
+const isTest = process.argv.includes('--test')
+if (isTest) {
+  useTestDatabase()
+  process.env.MAIL_TRANSPORT = 'file'
+  process.env.MAIL_OUTBOX_DIR ??= '.mail-outbox/e2e'
+  // Fixed address answers, so end to end tests do not depend on the PDOK service.
+  process.env.ADDRESS_LOOKUP ??= 'fake'
+  process.env.VEHICLE_LOOKUP ??= 'fake'
+} else {
+  loadLocalEnv()
+  process.env.MAIL_TRANSPORT ??= 'file'
+}
+// Tests send their own x-forwarded-for so rate limits can be exercised per simulated client.
+const trustForwardedFor = isTest
+const port = Number(process.env.API_PORT ?? 3001)
+
+const { createApp } = await import('../server/app.js')
+const app = createApp()
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const headers = new Headers()
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (Array.isArray(value)) value.forEach((item) => headers.append(name, item))
+      else if (value !== undefined) headers.set(name, value)
+    }
+    if (!trustForwardedFor || !headers.has('x-forwarded-for')) headers.set('x-forwarded-for', req.socket.remoteAddress ?? 'unknown')
+    const hasBody = !['GET', 'HEAD'].includes(req.method)
+    const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`, {
+      method: req.method,
+      headers,
+      body: hasBody ? Buffer.concat(chunks) : undefined,
+    })
+    const response = await app(request)
+    res.statusCode = response.status
+    response.headers.forEach((value, name) => {
+      if (name !== 'set-cookie') res.setHeader(name, value)
+    })
+    const cookies = response.headers.getSetCookie()
+    if (cookies.length) res.setHeader('set-cookie', cookies)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch (error) {
+    console.error('dev-api error', error?.name, error?.message)
+    res.statusCode = 500
+    res.end()
+  }
+})
+
+server.listen(port, () => console.log(`API ${isTest ? '(test database) ' : ''}on http://localhost:${port}`))

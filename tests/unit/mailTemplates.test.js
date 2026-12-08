@@ -113,6 +113,17 @@ describe('mail templates', () => {
     expect(all[6].html).toContain('background:#F2611A')
   })
 
+  it('keep text white in the Gmail app dark mode', () => {
+    for (const mail of all) {
+      // Gmail matches these through the <u> it puts before the body, so the class must stay on <body>.
+      expect(mail.html).toContain('<body class="body"')
+      expect(mail.html).toContain('u + .body .gm-screen')
+      expect(mail.html).toContain('u + .body .gm-diff')
+      // Every paragraph and heading is wrapped in both blend layers.
+      for (const block of mail.html.match(/<(p|h1)\s[^>]*>.{0,60}/g)) expect(block).toContain('<span class="gm-screen"><span class="gm-diff">')
+    }
+  })
+
   it('never use dark text: every paragraph, heading, cell link and text colour is light', () => {
     const brightness = (hex) => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k], 0)
     for (const mail of all) {

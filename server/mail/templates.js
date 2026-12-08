@@ -21,6 +21,13 @@ const COLORS = {
 // Text colour set twice: mail apps that rewrite "color" in their dark mode usually leave
 // -webkit-text-fill-color alone.
 const ink = (color) => `color:${color};-webkit-text-fill-color:${color};`
+// Gmail's iOS app inverts text colours in dark mode but keeps our gradient backgrounds, which leaves dark
+// text on a dark card. These two blend layers turn the inverted text white again. The CSS only matches in
+// Gmail (it inserts a <u> before the body), so other mail apps see two plain spans.
+const gmailWhite = (html) => `<span class="gm-screen"><span class="gm-diff">${html}</span></span>`
+const GMAIL_CSS = `u + .body .gm-screen { display:block; background:#000000; mix-blend-mode:screen; }
+u + .body .gm-diff { display:block; background:#000000; mix-blend-mode:difference; }
+u + .body .gm-diff, u + .body .gm-diff * { color:#FFFFFF !important; -webkit-text-fill-color:#FFFFFF !important; }`
 const FONT = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 const HEADING_FONT = "'Space Grotesk', Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 
@@ -38,11 +45,11 @@ function paragraphs(text) {
 }
 
 function p(html) {
-  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;${ink(COLORS.text)}">${html}</p>`
+  return `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.6;${ink(COLORS.text)}">${gmailWhite(html)}</p>`
 }
 
 function heading(text) {
-  return `<h1 style="margin:0 0 20px;font-family:${HEADING_FONT};font-size:24px;line-height:1.3;font-weight:600;${ink(COLORS.heading)}">${escapeHtml(text)}</h1>`
+  return `<h1 style="margin:0 0 20px;font-family:${HEADING_FONT};font-size:24px;line-height:1.3;font-weight:600;${ink(COLORS.heading)}">${gmailWhite(escapeHtml(text))}</h1>`
 }
 
 function link(href, label = href) {
@@ -51,8 +58,8 @@ function link(href, label = href) {
 
 // White text on the site's orange: 18px bold counts as large text, which keeps the contrast sufficient.
 function button(href, label) {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td bgcolor="${COLORS.button}" style="border-radius:999px;background:${COLORS.button};">
-<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;${ink('#FFFFFF')}text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td bgcolor="${COLORS.button}" style="border-radius:999px;background:${COLORS.button};background-image:linear-gradient(${COLORS.button},${COLORS.button});">
+<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;${ink('#FFFFFF')}text-decoration:none;border-radius:999px;">${gmailWhite(escapeHtml(label))}</a>
 </td></tr></table>`
 }
 
@@ -61,8 +68,8 @@ function detailsTable(rows) {
   const body = rows
     .map(
       ([label, value]) => `<tr>
-<td style="padding:8px 12px 8px 0;vertical-align:top;font-family:${FONT};font-size:14px;line-height:1.5;${ink(COLORS.muted)}white-space:nowrap;">${escapeHtml(label)}</td>
-<td style="padding:8px 0;vertical-align:top;font-family:${FONT};font-size:15px;line-height:1.5;${ink(COLORS.heading)}">${value}</td>
+<td style="padding:8px 12px 8px 0;vertical-align:top;font-family:${FONT};font-size:14px;line-height:1.5;${ink(COLORS.muted)}white-space:nowrap;">${gmailWhite(escapeHtml(label))}</td>
+<td style="padding:8px 0;vertical-align:top;font-family:${FONT};font-size:15px;line-height:1.5;${ink(COLORS.heading)}">${gmailWhite(value)}</td>
 </tr>`,
     )
     .join('')
@@ -85,10 +92,11 @@ function layout({ title, preheader, content }) {
 [data-ogsc] p, [data-ogsc] h1, [data-ogsc] td { color: ${COLORS.text} !important; }
 [data-ogsc] a { color: ${COLORS.link} !important; }
 /* Phones turn addresses and dates into blue links, which are hard to read on dark: keep the text colour. */
-a[x-apple-data-detectors], u + #body a { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+a[x-apple-data-detectors], u + .body a:not([style]) { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+${GMAIL_CSS}
 </style>
 </head>
-<body id="body" bgcolor="${COLORS.page}" style="margin:0;padding:0;background:${COLORS.page};background-image:linear-gradient(${COLORS.page},${COLORS.page});">
+<body class="body" bgcolor="${COLORS.page}" style="margin:0;padding:0;background:${COLORS.page};background-image:linear-gradient(${COLORS.page},${COLORS.page});">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.page}" style="background:${COLORS.page};background-image:linear-gradient(${COLORS.page},${COLORS.page});">
 <tr><td align="center" style="padding:24px 12px;">
@@ -100,7 +108,7 @@ a[x-apple-data-detectors], u + #body a { color: inherit !important; text-decorat
 ${content}
 </td></tr>
 <tr><td style="padding:20px 28px;font-family:${FONT};font-size:13px;line-height:1.5;${ink(COLORS.muted)}text-align:center;">
-Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}
+${gmailWhite(`Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}`)}
 </td></tr>
 </table>
 </td></tr>

@@ -36,6 +36,10 @@ export async function runCleanup(db, months, now) {
         customerNote: null,
         internalNote: null,
         reason: null,
+        rdwBrand: null,
+        rdwModel: null,
+        rdwColor: null,
+        rdwFuel: null,
         anonymizedAt: now,
       })
       .where(eligible(cutoff))

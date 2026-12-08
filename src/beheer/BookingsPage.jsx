@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { buttonClasses } from '../ui/ActionButton.jsx'
 import { LoadState, MailFailedBadge, PageHeader, Panel, STATUS_LABELS, StatusBadge, inputClass, useAdminData } from './ui.jsx'
 import { formatDateShort } from '../../shared/time.js'
+import { FuelIcons } from './VehicleInfo.jsx'
 
 const FILTERS = ['status', 'dealer', 'vestiging', 'van', 'tot', 'datum', 'q']
 
@@ -138,12 +139,15 @@ function BookingsPage() {
                   <li key={booking.id}>
                     <Link
                       to={`/beheer/boekingen/${booking.id}`}
-                      className="grid gap-1 rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-base transition-transform duration-200 ease-premium hover:-translate-y-0.5 hover:border-flare-500 focus-visible:ring-offset-ink-50 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+                      className="grid gap-1 rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-base transition-transform duration-200 ease-premium hover:-translate-y-0.5 hover:border-flare-500 focus-visible:ring-offset-ink-50 sm:grid-cols-[8rem_9rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
                     >
                       <span className="text-sm text-ink-700">
                         {formatDateShort(booking.date)} {booking.startTime}
                       </span>
-                      <span className="font-heading font-semibold tracking-wider text-ink-950">{booking.licensePlateFormatted ?? 'Opgeruimd'}</span>
+                      <span className="flex items-center gap-1.5 font-heading font-semibold tracking-wider text-ink-950">
+                        {booking.licensePlateFormatted ?? 'Opgeruimd'}
+                        <FuelIcons fuel={booking.vehicle?.fuel} />
+                      </span>
                       <span className="truncate font-medium text-ink-950">{booking.firstName ? `${booking.firstName} ${booking.lastName}` : 'Persoonsgegevens opgeruimd'}</span>
                       <span className="truncate text-sm text-ink-600">
                         {booking.dealer.name}, {booking.location.name}

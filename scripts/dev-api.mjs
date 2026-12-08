@@ -12,6 +12,7 @@ if (isTest) {
   process.env.MAIL_OUTBOX_DIR ??= '.mail-outbox/e2e'
   // Fixed address answers, so end to end tests do not depend on the PDOK service.
   process.env.ADDRESS_LOOKUP ??= 'fake'
+  process.env.VEHICLE_LOOKUP ??= 'fake'
 } else {
   loadLocalEnv()
   process.env.MAIL_TRANSPORT ??= 'file'

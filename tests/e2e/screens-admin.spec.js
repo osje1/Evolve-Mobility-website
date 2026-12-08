@@ -17,9 +17,9 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
   await createDay(db, { date: dates[1], locationId: b.location.id })
   await createDay(db, { date: dates[2], locationId: b.location.id })
   const base = { email: 'christiaan.van-den-heuvel@voorbeeld.nl', mobile: '0612345678', street: 'Dorpsstraat 1', postalCode: '1234 AB', city: 'Aalsmeer', model: 'Mustang Mach-E' }
-  const first = await insertBooking(db, { ...base, date: dates[0], startTime: '09:00', endTime: '10:15', locationId: a.location.id, dealerId: a.dealer.id, brandId: ford.id, firstName: 'Christiaan', lastName: 'van den Heuvel-Janssen', licensePlate: 'AB123C', customerNote: 'Graag uitleg over laden.' })
-  await insertBooking(db, { ...base, date: dates[1], startTime: '10:15', endTime: '11:30', locationId: b.location.id, dealerId: b.dealer.id, brandId: mercedes.id, firstName: 'Anna', lastName: 'Bakker', licensePlate: 'XX99XX', model: 'EQA' })
-  await insertBooking(db, { ...base, date: dates[1], startTime: '13:15', endTime: '14:30', locationId: b.location.id, dealerId: b.dealer.id, brandId: mercedes.id, firstName: 'Bert', lastName: 'Visser', licensePlate: 'GBXX12', status: 'goedgekeurd' })
+  const first = await insertBooking(db, { ...base, date: dates[0], startTime: '09:00', endTime: '10:15', locationId: a.location.id, dealerId: a.dealer.id, brandId: ford.id, firstName: 'Christiaan', lastName: 'van den Heuvel-Janssen', licensePlate: 'AB123C', customerNote: 'Graag uitleg over laden.', rdwStatus: 'gevonden', rdwBrand: 'FORD', rdwModel: 'MUSTANG MACH-E', rdwColor: 'WIT', rdwFuel: 'elektrisch' })
+  await insertBooking(db, { ...base, date: dates[1], startTime: '10:15', endTime: '11:30', locationId: b.location.id, dealerId: b.dealer.id, brandId: mercedes.id, firstName: 'Anna', lastName: 'Bakker', licensePlate: 'XX99XX', model: 'EQA', rdwStatus: 'gevonden', rdwBrand: 'MITSUBISHI', rdwModel: 'MITSUBISHI OUTLANDER', rdwColor: 'GRIJS', rdwFuel: 'plugin_hybride' })
+  await insertBooking(db, { ...base, date: dates[1], startTime: '13:15', endTime: '14:30', locationId: b.location.id, dealerId: b.dealer.id, brandId: mercedes.id, firstName: 'Bert', lastName: 'Visser', licensePlate: 'GBXX12', status: 'goedgekeurd', rdwStatus: 'gevonden', rdwBrand: 'VOLKSWAGEN', rdwModel: 'GOLF', rdwColor: 'ZWART', rdwFuel: 'benzine' })
 
   await loginAsAdmin(page)
   const pages = {

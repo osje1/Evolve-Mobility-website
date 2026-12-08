@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import ActionButton, { buttonClasses } from '../ui/ActionButton.jsx'
 import { LoadState, StatusBadge, useAdminData } from './ui.jsx'
 import { formatDateLong } from '../../shared/time.js'
+import { VehicleInfo, customerVehicle } from './VehicleInfo.jsx'
 
 // Printable day plan: time, name, license plate, model and mobile number per booking.
 function DayPlanPage() {
@@ -43,7 +44,7 @@ function DayPlanPage() {
                       <th scope="col" className="px-4 py-3">Tijd</th>
                       <th scope="col" className="px-4 py-3">Naam</th>
                       <th scope="col" className="px-4 py-3">Kenteken</th>
-                      <th scope="col" className="px-4 py-3">Model</th>
+                      <th scope="col" className="px-4 py-3">Auto</th>
                       <th scope="col" className="px-4 py-3">Mobiel</th>
                       <th scope="col" className="px-4 py-3 print:hidden">Status</th>
                     </tr>
@@ -58,7 +59,9 @@ function DayPlanPage() {
                           {booking.firstName} {booking.lastName}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-heading font-semibold tracking-wider">{booking.licensePlateFormatted}</td>
-                        <td className="px-4 py-3">{[booking.brand, booking.model].filter(Boolean).join(' ')}</td>
+                        <td className="px-4 py-3">
+                          <VehicleInfo vehicle={booking.vehicle} fallback={customerVehicle(booking)} compact />
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3">{booking.mobileFormatted}</td>
                         <td className="px-4 py-3 print:hidden">
                           <StatusBadge status={booking.status} />

@@ -1,7 +1,7 @@
-// Initial data: the list of car brands (server/data/carBrands.js). Only brands that are missing are added
+// Initial data: the list of car brands (shared/carBrands.js). Only brands that are missing are added
 // (case insensitive), so this is safe to run more than once and never touches dealers, locations or bookings.
 import { brands } from './db/schema.js'
-import { CAR_BRANDS } from './data/carBrands.js'
+import { CAR_BRANDS } from '../shared/carBrands.js'
 
 export async function seed(db) {
   const existing = await db.select({ name: brands.name }).from(brands)

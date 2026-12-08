@@ -73,8 +73,9 @@ export async function fillDetails(page, overrides = {}) {
   const values = {
     Voornaam: 'Jan',
     Achternaam: 'de Vries',
-    'Straat en huisnummer': 'Dorpsstraat 1',
     Postcode: '1234 ab',
+    Huisnummer: '1',
+    Straat: 'Dorpsstraat',
     Woonplaats: 'Aalsmeer',
     'E-mailadres': 'delivered@resend.dev',
     'Mobiel telefoonnummer': '06 12345678',

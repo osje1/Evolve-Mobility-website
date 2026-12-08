@@ -4,7 +4,7 @@ import BookingLayout from './BookingLayout.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
 import Calendar from './Calendar.jsx'
 import SlotPicker from './SlotPicker.jsx'
-import DetailsForm, { EMPTY_FORM } from './DetailsForm.jsx'
+import DetailsForm, { EMPTY_FORM, streetOf } from './DetailsForm.jsx'
 import Confirmation from './Confirmation.jsx'
 import StepHeading from './StepHeading.jsx'
 import Card from '../ui/Card.jsx'
@@ -122,7 +122,7 @@ function BookingPage() {
     setSubmitting(true)
     setFormError(null)
     try {
-      const body = { ...form, date, startTime: time, brandId: form.brandId === '' ? null : Number(form.brandId) }
+      const body = { ...form, street: streetOf(form), date, startTime: time, brandId: form.brandId === '' ? null : Number(form.brandId) }
       const result = await api(`${base}/boekingen`, { method: 'POST', body })
       setConfirmed(result.booking)
       setSearchParams({}, { replace: true })
@@ -139,7 +139,9 @@ function BookingPage() {
         setSearchParams({}, { replace: true })
         loadCalendar()
       } else if (error.status === 422 && error.data?.fields) {
-        setErrors(error.data.fields)
+        // The API checks street and house number together; show that message at the street field.
+        const { street, ...fields } = error.data.fields
+        setErrors(street ? { ...fields, streetName: street } : fields)
         setFormError('Controleer de gemarkeerde velden.')
       } else if (error.status === 404) {
         setCalendar({ status: 'notfound' })
@@ -220,6 +222,7 @@ function BookingPage() {
     } else {
       body = (
         <DetailsForm
+          apiBase={base}
           day={dayReady}
           slot={slot}
           brands={data.brands}

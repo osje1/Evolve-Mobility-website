@@ -131,6 +131,13 @@ export const bookings = pgTable(
     checkedAt: timestamp('gecontroleerd_op', { withTimezone: true }),
     cancelledAt: timestamp('geannuleerd_op', { withTimezone: true }),
     anonymizedAt: timestamp('geanonimiseerd_op', { withTimezone: true }),
+    // Vehicle data looked up at the RDW after booking. Status: gevonden, niet_gevonden, niet_bereikbaar.
+    rdwStatus: text('rdw_status'),
+    rdwBrand: text('rdw_merk'),
+    rdwModel: text('rdw_model'),
+    rdwColor: text('rdw_kleur'),
+    rdwFuel: text('rdw_brandstof'),
+    rdwCheckedAt: timestamp('rdw_opgehaald_op', { withTimezone: true }),
   },
   (t) => [
     check(

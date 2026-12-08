@@ -5,6 +5,7 @@ import { sendBookingMail } from '../notifications.js'
 import { BOOKING_STATUS, HOLDING_STATUSES, MAIL_TYPES } from '../../../shared/config.js'
 import { normalizeTime } from '../../../shared/time.js'
 import { formatLicensePlate, formatMobile, normalizeLicensePlate } from '../../../shared/validation.js'
+import { FUEL_LABELS, vehicleDisplay } from '../../../shared/vehicle.js'
 import { toCsv } from '../../lib/csv.js'
 
 export class AdminError extends Error {
@@ -80,6 +81,22 @@ function toAdminBooking(row, failedMailIds = new Set()) {
     cancelledAt: b.cancelledAt,
     anonymizedAt: b.anonymizedAt,
     mailFailed: failedMailIds.has(b.id),
+    vehicle: vehicleOf(b, row.brandName),
+  }
+}
+
+// RDW data of a booking for the dashboard: brand and model in readable spelling, plus the fuel class.
+function vehicleOf(b, bookingBrandName) {
+  if (!b.rdwStatus) return null
+  if (b.rdwStatus !== 'gevonden') return { status: b.rdwStatus }
+  const display = vehicleDisplay({ brand: b.rdwBrand, model: b.rdwModel }, bookingBrandName ? [{ id: 0, name: bookingBrandName }] : [])
+  return {
+    status: 'gevonden',
+    brand: display.brand,
+    model: display.model,
+    color: b.rdwColor ? b.rdwColor.charAt(0) + b.rdwColor.slice(1).toLowerCase() : null,
+    fuel: b.rdwFuel,
+    fuelLabel: b.rdwFuel ? FUEL_LABELS[b.rdwFuel] : null,
   }
 }
 

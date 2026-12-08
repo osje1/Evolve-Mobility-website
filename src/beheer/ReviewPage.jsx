@@ -4,6 +4,7 @@ import ActionButton, { buttonClasses } from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import { ConfirmDialog, CopyButton, LoadState, MailFailedBadge, PageHeader, Panel, inputClass, useAdminData, useFlash } from './ui.jsx'
 import { formatDateLong } from '../../shared/time.js'
+import { VehicleInfo, customerVehicle } from './VehicleInfo.jsx'
 
 function BookingCard({ booking, onApprove, onReject, busy }) {
   return (
@@ -20,8 +21,10 @@ function BookingCard({ booking, onApprove, onReject, busy }) {
               <dd>{booking.dealer.name}</dd>
             </div>
             <div>
-              <dt className="sr-only">Merk en model</dt>
-              <dd>{[booking.brand, booking.model].filter(Boolean).join(' ') || 'Merk onbekend'}</dd>
+              <dt className="sr-only">Auto</dt>
+              <dd>
+                <VehicleInfo vehicle={booking.vehicle} fallback={customerVehicle(booking)} compact />
+              </dd>
             </div>
             <div>
               <dt className="sr-only">Datum en tijd</dt>

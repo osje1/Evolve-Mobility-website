@@ -5,6 +5,7 @@ import { HttpError, json, notFound, parseCookies } from './http.js'
 import { logError } from './lib/log.js'
 import { publicRoutes } from './routes/public.js'
 import { sendNewBookingMails } from './services/notifications.js'
+import { enrichBookingVehicle } from './services/vehicle.js'
 import { authRoutes } from './routes/auth.js'
 import { adminRoutes } from './routes/admin.js'
 import { findSession } from './services/auth.js'
@@ -42,7 +43,13 @@ export function createApp(options = {}) {
     now: options.now ?? (() => new Date()),
     connectionString: options.connectionString,
     // Mails are sent after the booking is committed; a failing mail never undoes the booking.
-    afterBookingCreated: options.afterBookingCreated ?? sendNewBookingMails,
+    // First the vehicle data (so the notification mail can show the car), then the mails.
+    afterBookingCreated:
+      options.afterBookingCreated ??
+      (async (db, bookingId) => {
+        await enrichBookingVehicle(db, bookingId)
+        await sendNewBookingMails(db, bookingId)
+      }),
     ...options.ctx,
   }
 

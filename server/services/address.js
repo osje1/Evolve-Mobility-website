@@ -1,6 +1,6 @@
 // Address lookup by postal code and house number, via the PDOK Locatieserver (Dutch government, BAG data,
 // free, no key). Called from the server so the dashboard keeps a strict Content-Security-Policy.
-import { normalizePostalCode } from '../../../shared/validation.js'
+import { normalizePostalCode } from '../../shared/validation.js'
 
 const PDOK_URL = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free'
 const TIMEOUT_MS = 5000

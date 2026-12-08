@@ -158,6 +158,7 @@ describe('protection of dashboard routes', () => {
       ['POST', '/api/beheer/boekingen/1/afwijzen'],
       ['POST', '/api/beheer/boekingen/1/annuleren'],
       ['POST', '/api/beheer/boekingen/1/mail-opnieuw'],
+      ['POST', '/api/beheer/boekingen/1/rdw'],
       ['GET', '/api/beheer/export.csv'],
       ['GET', '/api/beheer/dagplanning/2027-02-10'],
       ['GET', '/api/beheer/dealers'],

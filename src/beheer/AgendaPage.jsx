@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ActionButton, { buttonClasses } from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import LocationPicker from './LocationPicker.jsx'
+import { VehicleInfo, customerVehicle } from './VehicleInfo.jsx'
 import { ConfirmDialog, LoadState, PageHeader, Panel, StatusBadge, useAdminData, useFlash } from './ui.jsx'
 import { daySlots, formatSlot } from '../../shared/slots.js'
 import { daysInMonth, formatDateLong, formatDateParts, formatDateShort, formatMonth, todayInAmsterdam, weekdayIndex } from '../../shared/time.js'
@@ -61,6 +62,9 @@ function DayBookings({ date }) {
                     </span>
                     <span className="text-ink-800">
                       {booking.firstName} {booking.lastName}, <span className="font-heading font-semibold tracking-wider">{booking.licensePlateFormatted}</span>
+                    </span>
+                    <span className="text-ink-700">
+                      <VehicleInfo vehicle={booking.vehicle} fallback={customerVehicle(booking)} compact />
                     </span>
                   </Link>
                 </li>

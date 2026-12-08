@@ -4,6 +4,7 @@ import { CONTACT_EMAIL, MAIL_LOGO_URL, TRAINING_DURATION_LABEL } from '../../sha
 import { formatDateLong, formatDateNumeric } from '../../shared/time.js'
 import { formatSlot } from '../../shared/slots.js'
 import { formatLicensePlate, formatMobile } from '../../shared/validation.js'
+import { FUEL_LABELS, vehicleDisplay } from '../../shared/vehicle.js'
 
 const COLORS = {
   page: '#F5F6F7',
@@ -167,11 +168,22 @@ export function customerConfirmationMail(booking, location) {
   return { subject, html, text }
 }
 
+function rdwLine(booking) {
+  if (booking.rdwStatus === 'gevonden') {
+    const display = vehicleDisplay({ brand: booking.rdwBrand, model: booking.rdwModel })
+    return [display.brand, display.model].filter(Boolean).join(' ') + (booking.rdwFuel ? ` (${FUEL_LABELS[booking.rdwFuel].toLowerCase()})` : '')
+  }
+  if (booking.rdwStatus === 'niet_gevonden') return 'Kenteken niet gevonden bij de RDW'
+  return 'Niet opgehaald (RDW niet bereikbaar)'
+}
+
 export function adminNotificationMail(booking, location, { dealerName, brandName, dashboardUrl }) {
   const plate = formatLicensePlate(booking.licensePlate)
+  const vehicle = rdwLine(booking)
   const subject = `Nieuwe reservering te controleren: ${plate}, ${formatDateNumeric(booking.date)}`
   const rows = [
     ['Kenteken', `<strong>${escapeHtml(plate)}</strong>`],
+    ['Auto (RDW)', escapeHtml(vehicle)],
     ['Naam', escapeHtml(fullName(booking))],
     ['Dealer', escapeHtml(dealerName)],
     ['Merk', escapeHtml(brandName ?? 'Onbekend')],
@@ -193,6 +205,7 @@ export function adminNotificationMail(booking, location, { dealerName, brandName
     'Nieuwe reservering te controleren',
     '',
     `Kenteken: ${plate}`,
+    `Auto (RDW): ${vehicle}`,
     `Naam: ${fullName(booking)}`,
     `Dealer: ${dealerName}`,
     `Merk: ${brandName ?? 'Onbekend'}`,

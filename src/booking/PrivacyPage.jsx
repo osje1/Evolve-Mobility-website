@@ -33,6 +33,11 @@ function PrivacyPage() {
               Om uw afspraak in te plannen en te bevestigen, om met de dealer te controleren of u recht heeft op de training, en
               om u te bereiken als er iets verandert aan uw afspraak.
             </p>
+            <p className="mt-2">
+              Om fouten bij het invullen te voorkomen, zoeken wij uw adres op bij het openbare adressenregister van de overheid (PDOK)
+              en het merk, model, de kleur en de brandstof van uw auto bij de openbare gegevens van de RDW. Daarvoor sturen wij alleen
+              uw postcode en huisnummer, en uw kenteken. Uw naam en andere gegevens worden daarbij niet gedeeld.
+            </p>
           </section>
           <section>
             <h2 className="text-xl font-semibold">Hoe lang wij uw gegevens bewaren</h2>

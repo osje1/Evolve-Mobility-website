@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { filterOptions, normalizeSearch } from '../../shared/search.js'
 import { joinStreet, splitStreet } from '../../shared/address.js'
-import { CAR_BRANDS } from '../../server/data/carBrands.js'
+import { CAR_BRANDS } from '../../shared/carBrands.js'
 
 const brands = CAR_BRANDS.map((name, id) => ({ id, name }))
 const names = (list) => list.map((item) => item.name)

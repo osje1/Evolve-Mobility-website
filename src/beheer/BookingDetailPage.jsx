@@ -4,6 +4,7 @@ import ActionButton from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import { ConfirmDialog, LoadState, MAIL_LABELS, MailFailedBadge, PageHeader, Panel, StatusBadge, inputClass, useAdminData, useFlash } from './ui.jsx'
 import { formatDateLong, formatInstant } from '../../shared/time.js'
+import { VehicleInfo } from './VehicleInfo.jsx'
 
 const EVENT_LABELS = {
   aangemaakt: 'Geboekt door de klant',
@@ -83,6 +84,19 @@ function BookingDetailPage() {
     }
   }
 
+  async function refreshVehicle() {
+    setBusy(true)
+    try {
+      const result = await adminApi(`/boekingen/${id}/rdw`, { method: 'POST', body: {} })
+      detail.setData(result)
+      showFlash(result.vehicle?.status === 'gevonden' ? 'Gegevens opgehaald bij de RDW.' : 'De RDW gaf geen gegevens voor dit kenteken.', result.vehicle?.status === 'gevonden' ? 'success' : 'error')
+    } catch (error) {
+      showFlash(errorMessage(error), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function saveNote(booking) {
     setBusy(true)
     try {
@@ -154,7 +168,22 @@ function BookingDetailPage() {
                       <Row label="Vestiging">
                         {booking.location.name}, {booking.location.street}, {booking.location.postalCode} {booking.location.city}
                       </Row>
-                      <Row label="Merk en model">{[booking.brand, booking.model].filter(Boolean).join(' ') || 'Onbekend'}</Row>
+                      <Row label="Auto volgens RDW">
+                        <span className="grid gap-1">
+                          <VehicleInfo vehicle={booking.vehicle} />
+                          {!anonymized && (
+                            <button
+                              type="button"
+                              onClick={refreshVehicle}
+                              disabled={busy}
+                              className="w-fit text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800 disabled:opacity-60"
+                            >
+                              Opnieuw ophalen bij RDW
+                            </button>
+                          )}
+                        </span>
+                      </Row>
+                      <Row label="Ingevuld door klant">{[booking.brand, booking.model].filter(Boolean).join(' ') || 'Niets ingevuld'}</Row>
                       {booking.reason && <Row label="Toelichting">{booking.reason}</Row>}
                     </dl>
                   </Panel>

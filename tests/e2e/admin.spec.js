@@ -348,3 +348,40 @@ test('cleaning up old personal data after a confirmation', async ({ page, db }) 
   const rows = await db.select().from(bookings)
   expect(rows.map((row) => row.firstName).sort()).toEqual(['Recent', null])
 })
+
+test('the dashboard shows the car with fuel symbols and can look it up again', async ({ page, db }) => {
+  const dealer = await arrange(db)
+  const date = futureDate(7)
+  await createDay(db, { date, locationId: dealer.location.id })
+  const base = { date, locationId: dealer.location.id, dealerId: dealer.dealer.id, lastName: 'Test', email: 'delivered@resend.dev', mobile: '0612345678' }
+  await insertBooking(db, { ...base, startTime: '09:00', endTime: '10:15', firstName: 'Els', licensePlate: 'AB123C', rdwStatus: 'gevonden', rdwBrand: 'FORD', rdwModel: 'MUSTANG MACH-E', rdwColor: 'WIT', rdwFuel: 'elektrisch' })
+  await insertBooking(db, { ...base, startTime: '10:15', endTime: '11:30', firstName: 'Piet', licensePlate: 'XX99XX', rdwStatus: 'gevonden', rdwBrand: 'MITSUBISHI', rdwModel: 'MITSUBISHI OUTLANDER', rdwColor: 'GRIJS', rdwFuel: 'plugin_hybride' })
+  await insertBooking(db, { ...base, startTime: '11:30', endTime: '12:45', firstName: 'Bas', licensePlate: 'GBXX12', rdwStatus: 'gevonden', rdwBrand: 'VOLKSWAGEN', rdwModel: 'GOLF', rdwColor: 'ZWART', rdwFuel: 'benzine' })
+  const later = await insertBooking(db, { ...base, startTime: '13:15', endTime: '14:30', firstName: 'Kim', licensePlate: 'XX12XX', rdwStatus: 'niet_bereikbaar' })
+
+  await loginAsAdmin(page)
+  const els = page.getByRole('listitem', { name: 'Boeking AB-123-C' })
+  await expect(els).toContainText('Ford Mustang Mach-E')
+  await expect(els.getByRole('img', { name: 'Elektrisch' })).toBeVisible()
+  const piet = page.getByRole('listitem', { name: 'Boeking XX-99-XX' })
+  await expect(piet).toContainText('Mitsubishi Outlander')
+  await expect(piet.getByRole('img', { name: 'Plug-in hybride' })).toBeVisible()
+  await expect(page.getByRole('listitem', { name: 'Boeking GB-XX-12' }).getByRole('img', { name: 'Benzine' })).toBeVisible()
+  await expect(page.getByRole('listitem', { name: 'Boeking XX-12-XX' })).toContainText('RDW niet opgehaald')
+
+  // The agenda shows the booked slots with the cars.
+  await page.getByRole('navigation', { name: 'Beheer navigatie' }).getByRole('link', { name: 'Agenda' }).click()
+  await (await showMonthOf(page, date)).click()
+  const appointments = page.getByRole('region', { name: 'Afspraken deze dag' })
+  await expect(appointments).toContainText('09:00 tot 10:15')
+  await expect(appointments).toContainText('Ford Mustang Mach-E')
+  await expect(appointments.getByRole('img', { name: 'Plug-in hybride' })).toBeVisible()
+
+  // Look up again from the detail page (the test API answers with fixed RDW data).
+  await page.goto(`/beheer/boekingen/${later.id}`)
+  await expect(page.getByText('RDW niet opgehaald')).toBeVisible()
+  await page.getByRole('button', { name: 'Opnieuw ophalen bij RDW' }).click()
+  await expect(page.getByText('Gegevens opgehaald bij de RDW.')).toBeVisible()
+  await expect(page.getByText('Mercedes-Benz EQA 250')).toBeVisible()
+  await expect(page.getByText('(Elektrisch, grijs)')).toBeVisible()
+})

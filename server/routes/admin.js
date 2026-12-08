@@ -18,7 +18,8 @@ import {
 import { createDays, deleteDay, getDayInfo, monthAvailability, overview, saveDay } from '../services/admin/availability.js'
 import { createBrand, createDealer, createLocation, listBrands, listDealers, renewDealerCode, updateBrand, updateDealer, updateLocation } from '../services/admin/dealers.js'
 import { previewCleanup, runCleanup } from '../services/admin/cleanup.js'
-import { AddressError, lookupAddress } from '../services/admin/address.js'
+import { AddressError, lookupAddress } from '../services/address.js'
+import { enrichBookingVehicle } from '../services/vehicle.js'
 import {
   availabilitySchema,
   brandSchema,
@@ -108,6 +109,12 @@ export const adminRoutes = [
   route('POST', /^\/api\/beheer\/boekingen\/(\d+)\/annuleren$/, async ({ db, request, params: [id], ctx }) => {
     const input = await parse(explanationSchema, request)
     return json(200, await changeStatus(db, toId(id), 'cancel', { explanation: input.toelichting, now: ctx.now() }))
+  }),
+  route('POST', /^\/api\/beheer\/boekingen\/(\d+)\/rdw$/, async ({ db, params: [id] }) => {
+    const bookingId = toId(id)
+    if (!(await getBooking(db, bookingId))) return notFound()
+    await enrichBookingVehicle(db, bookingId)
+    return json(200, await getBooking(db, bookingId))
   }),
   route('POST', /^\/api\/beheer\/boekingen\/(\d+)\/mail-opnieuw$/, async ({ db, request, params: [id] }) => {
     const input = await parse(mailTypeSchema, request)

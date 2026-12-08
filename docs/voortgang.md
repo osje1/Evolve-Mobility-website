@@ -120,6 +120,15 @@ Getest: `npm test` met 67 unit, 70 API en 43 end to end tests groen. Nieuw: zoek
 
 Opgemerkt: een keer duurde het ophalen van de dealers in een testrun langer dan een minuut (de wisselende verbinding met Neon van eerder). Bij de herhaling ging het goed.
 
+## RDW en adres in het klantformulier (8 december 2026)
+
+- Klantformulier: postcode en huisnummer eerst, straat en woonplaats vanzelf (PDOK). Kenteken in een geel Nederlands kentekenplaatje met merk, model en kleur uit de RDW; model en merk worden ingevuld.
+- Dashboard: bij elke boeking de auto volgens de RDW met brandstofsymbolen (stekker, pomp en stekker, pomp), in Te controleren, Boekingen, het detailscherm (met "Opnieuw ophalen bij RDW"), de dagplanning en de afspraken in de agenda. Ook in de melding per mail.
+- Database: zes nieuwe kolommen in `boekingen` (migratie `0002_rdw_voertuig.sql`), toegepast op `neondb` en `evolve_test`. Alleen toegevoegd, niets verwijderd.
+- Privacyverklaring (placeholder) aangevuld met de opzoeking bij PDOK en RDW.
+
+Getest: `npm test` met 71 unit, 81 API en 53 end to end tests groen. Nieuw getest: brandstofindeling (elektrisch, plug-in, hybride, benzine, diesel, LPG, waterstof), leesbare merk- en modelnamen, de opzoekroutes (gevonden, onbekend, onbereikbaar, ongeldig, foute dealerlink, limiet van 60 per uur), dat de klant geen brandstof te zien krijgt, opslaan na het boeken, opnieuw ophalen, mail met de auto, wissen bij opruimen, het formulier in de browser (adres en auto vullen zich, onbekend adres of kenteken houdt niet tegen, ontbrekend huisnummer bij het veld, merk automatisch gekozen) en de symbolen in het dashboard. Een keer tegen de echte RDW gecontroleerd met willekeurige kentekens: Tesla Model 3 elektrisch, Volvo V60 en Mercedes C 350 e plug-in hybride, Honda Insight hybride, Ford Fiesta benzine.
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel

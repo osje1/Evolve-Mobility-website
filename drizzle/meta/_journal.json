@@ -15,6 +15,13 @@
       "when": 1796631222270,
       "tag": "0001_database_timeouts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796736483718,
+      "tag": "0002_rdw_voertuig",
+      "breakpoints": true
     }
   ]
 }

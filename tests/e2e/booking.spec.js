@@ -159,7 +159,9 @@ test('a dealer with several brands asks for the brand', async ({ page, db }) => 
   await page.goto(`/datuminplannen/${code}`)
   await selectDate(page, dates[0])
   await page.getByRole('button', { name: '13:15 tot 14:30' }).click()
-  await fillDetails(page)
+  // A Volkswagen (from the RDW) is not one of this dealer's brands, so the brand still has to be chosen.
+  await fillDetails(page, { 'Kenteken van uw nieuwe auto': 'gb-xx-12' })
+  await expect(page.getByText('Volkswagen Golf')).toBeVisible()
   await page.getByLabel(/Ik ga akkoord met de/).check()
   await page.getByRole('button', { name: 'Afspraak reserveren' }).click()
   await expect(page.getByText('Kies het merk van uw auto.')).toBeVisible()
@@ -206,7 +208,7 @@ test('the flow can be completed with the keyboard only', async ({ page, db }, te
   // Focus moves to the heading of the new step; from there Tab reaches the form.
   await expect(page.getByRole('heading', { name: 'Uw gegevens' })).toBeFocused()
   await page.getByLabel('Voornaam').focus()
-  for (const value of ['Kees', 'Bakker', 'Kerkweg 2', '2000 AB', 'Haarlem', 'kees@voorbeeld.nl', '0698765432', 'XX99XX']) {
+  for (const value of ['Kees', 'Bakker', '2000 AB', '2', '', 'Kerkweg', 'Haarlem', 'kees@voorbeeld.nl', '0698765432', 'XX99XX']) {
     await page.keyboard.type(value)
     await page.keyboard.press('Tab')
   }
@@ -224,4 +226,74 @@ test('the privacy statement is reachable and not indexed', async ({ page }) => {
   await page.goto('/privacyverklaring')
   await expect(page.getByRole('heading', { name: 'Privacyverklaring', level: 1 })).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
+})
+
+test('address and car are filled in automatically, without showing the fuel type to the customer', async ({ page, db }) => {
+  const { code, dates } = await setup(db)
+  await page.goto(`/datuminplannen/${code}`)
+  await selectDate(page, dates[0])
+  await page.getByRole('button', { name: '09:00 tot 10:15' }).click()
+  await page.getByLabel('Voornaam').fill('Jan')
+  await page.getByLabel('Achternaam').fill('de Vries')
+  await page.getByLabel('Postcode').fill('1071xx')
+  await page.getByLabel('Huisnummer').fill('1')
+  await expect(page.getByLabel('Straat')).toHaveValue('Museumstraat')
+  await expect(page.getByLabel('Woonplaats')).toHaveValue('Amsterdam')
+  await expect(page.getByLabel('Postcode')).toHaveValue('1071 XX')
+
+  await page.getByLabel('E-mailadres').fill('delivered@resend.dev')
+  await page.getByLabel('Mobiel telefoonnummer').fill('0612345678')
+  const plate = page.getByLabel('Kenteken van uw nieuwe auto')
+  await plate.fill('ab123c')
+  await expect(page.getByText('Ford Mustang Mach-E')).toBeVisible()
+  await expect(page.getByText(', wit')).toBeVisible()
+  await expect(page.getByLabel('Model (optioneel)')).toHaveValue('Mustang Mach-E')
+  // The customer sees brand, model and colour, never the fuel type.
+  await expect(page.locator('form')).not.toContainText(/hybride|benzine|plug-in|diesel/i)
+  await expect(page.getByText('Ford Mustang Mach-E').locator('xpath=..')).toHaveText('Ford Mustang Mach-E, wit')
+
+  await page.getByLabel(/Ik ga akkoord met de/).check()
+  await page.getByRole('button', { name: 'Afspraak reserveren' }).click()
+  await expect(page.getByRole('heading', { name: 'Uw afspraak is gereserveerd' })).toBeVisible()
+  const [row] = await db.select().from(bookings)
+  expect(row).toMatchObject({ street: 'Museumstraat 1', postalCode: '1071 XX', city: 'Amsterdam', model: 'Mustang Mach-E', rdwStatus: 'gevonden', rdwFuel: 'elektrisch' })
+})
+
+test('an unknown address or plate does not stop the customer', async ({ page, db }) => {
+  const { code, dates } = await setup(db)
+  await page.goto(`/datuminplannen/${code}`)
+  await selectDate(page, dates[0])
+  await page.getByRole('button', { name: '09:00 tot 10:15' }).click()
+  await fillDetails(page, { 'Kenteken van uw nieuwe auto': 'zz999z' })
+  await expect(page.getByText('We konden dit adres niet vinden.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Dit kenteken staat (nog) niet bij de RDW.', { exact: false })).toBeVisible()
+  await page.getByLabel(/Ik ga akkoord met de/).check()
+  await page.getByRole('button', { name: 'Afspraak reserveren' }).click()
+  await expect(page.getByRole('heading', { name: 'Uw afspraak is gereserveerd' })).toBeVisible()
+  const [row] = await db.select().from(bookings)
+  expect(row).toMatchObject({ street: 'Dorpsstraat 1', rdwStatus: 'niet_gevonden' })
+})
+
+test('a missing house number is reported at the field', async ({ page, db }) => {
+  const { code, dates } = await setup(db)
+  await page.goto(`/datuminplannen/${code}`)
+  await selectDate(page, dates[0])
+  await page.getByRole('button', { name: '09:00 tot 10:15' }).click()
+  await fillDetails(page, { Huisnummer: '' })
+  await page.getByLabel(/Ik ga akkoord met de/).check()
+  await page.getByRole('button', { name: 'Afspraak reserveren' }).click()
+  await expect(page.getByText('Vul uw huisnummer in.')).toBeVisible()
+  await expect(page.getByLabel('Huisnummer')).toBeFocused()
+  expect(await db.select().from(bookings)).toHaveLength(0)
+})
+
+test('the brand is chosen automatically when the RDW brand is one of the dealer\'s brands', async ({ page, db }) => {
+  const { code, dates } = await setup(db, { brands: ['Ford', 'Skoda'] })
+  await page.goto(`/datuminplannen/${code}`)
+  await selectDate(page, dates[0])
+  await page.getByRole('button', { name: '13:15 tot 14:30' }).click()
+  await page.getByLabel('Kenteken van uw nieuwe auto').fill('ab123c')
+  await expect(page.getByText('Ford Mustang Mach-E')).toBeVisible()
+  await expect(page.getByLabel('Merk', { exact: true })).toHaveValue(/\d+/)
+  await expect(page.getByLabel('Merk', { exact: true }).locator('option:checked')).toHaveText('Ford')
 })

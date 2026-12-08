@@ -25,12 +25,13 @@ test('adding a customer: RDW summary, status Nieuw, duplicate plate refused', as
   const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Klant opslaan' }) })
   // One dealer with one brand: both are filled in already.
   await expect(form.getByLabel('Dealer')).toHaveValue(/\d+/)
+  // The plate comes first: a complete plate is looked up while typing and fills in the model.
+  await form.getByLabel('Kenteken').fill('cu123p')
+  await expect(form.getByText('Cupra Born, elektrisch, tenaamgesteld op 12 november 2026')).toBeVisible()
+  await expect(form.getByLabel('Model')).toHaveValue('Born')
   await form.getByLabel('Voornaam').fill('Anna')
   await form.getByLabel('Achternaam').fill('Jansen')
   await form.getByLabel('E-mailadres').fill('Anna.Jansen@Voorbeeld.nl ')
-  await form.getByLabel('Kenteken').fill('cu123p')
-  await form.getByLabel('Kenteken').blur()
-  await expect(form.getByText('Cupra Born, elektrisch, tenaamgesteld op 12 november 2026')).toBeVisible()
   await form.getByRole('button', { name: 'Klant opslaan' }).click()
   await expect(page.getByText('Klant toegevoegd.')).toBeVisible()
 

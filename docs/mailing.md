@@ -25,6 +25,7 @@ Opzet:
 ### Datamodel (fase 1)
 
 - Migratie `0004_mailing.sql` maakt alleen nieuwe tabellen, indexen en koppelingen aan. Bestaande tabellen blijven ongewijzigd.
+- Migratie `0005_mailing_model.sql` voegt alleen de kolom `model` toe aan `mailing_klanten`. Het klantformulier vraagt eerst het kenteken, vult merk en model in vanuit de RDW, en beide zijn daarna met de hand aan te passen. Een leeg model betekent: gebruik het model van de RDW.
 - De drie Standaard templates en de instellingen worden automatisch aangemaakt bij het eerste gebruik (`ensureMailingDefaults`). Op `neondb` hoeft daarom geen seed te draaien, en er komen geen testklanten in.
 - De afsluiting ("Met vriendelijke groet, Evolve Mobility, info@evolvemobility.nl") en de voettekst met de afmeldlink staan vast in de code (`shared/config.js`) en zijn niet per template aan te passen.
 - **E-mailhash:** HMAC-SHA256 van het adres (kleine letters, zonder spaties) met een geheime pepper. De pepper is afgeleid van `ACCESS_CODE_KEY`. Die moet al gelijk zijn in alle omgevingen die de database delen (vanwege de dealercodes), dus de hash is overal dezelfde.

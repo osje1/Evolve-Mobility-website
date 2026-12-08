@@ -78,6 +78,7 @@ export function toCustomer(row) {
     licensePlate: row.kenteken,
     licensePlateFormatted: formatLicensePlate(row.kenteken),
     list: row.lijst,
+    model: row.model ?? vehicle?.model ?? null,
     rdw: {
       status: row.rdw_status,
       brand: vehicle?.brand ?? null,
@@ -220,7 +221,7 @@ async function sameEmailOthers(db, { email, plate, excludeId }) {
   return [...new Set(rows.map((row) => formatLicensePlate(row.plate)))]
 }
 
-// input: { dealerId, merkId, voornaam, achternaam, email, kenteken, lijst, rdw? } (validated by the schema)
+// input: { dealerId, merkId, voornaam, achternaam, email, kenteken, lijst, model?, rdw? } (validated by the schema)
 export async function createCustomer(db, input, now) {
   await assertDealerAndBrand(db, input.dealerId, input.merkId)
   const hash = emailHash(input.email)
@@ -252,6 +253,7 @@ export async function createCustomer(db, input, now) {
       emailHash: hash,
       licensePlate: input.kenteken,
       list: input.lijst ?? '',
+      model: input.model || null,
       ...rdwColumns(rdw, now),
     })
     .returning({ id: mailingCustomers.id })
@@ -288,6 +290,7 @@ export async function updateCustomer(db, id, input, now) {
       emailHash: hash,
       licensePlate: input.kenteken,
       list: input.lijst ?? current.list,
+      model: input.model === undefined ? current.model : input.model || null,
       ...rdwColumns(rdw, now),
       updatedAt: now,
     })

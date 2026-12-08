@@ -1,0 +1,1 @@
+ALTER TABLE "mailing_klanten" ADD COLUMN "model" text;

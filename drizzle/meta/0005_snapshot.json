@@ -1,0 +1,1839 @@
+{
+  "id": "433c17f4-9abc-4b7f-b606-8897778a943a",
+  "prevId": "9bbbbd14-d62b-4542-9a78-4ecdcec50f91",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.beheer_authenticator": {
+      "name": "beheer_authenticator",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "geheim_versleuteld": {
+          "name": "geheim_versleuteld",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nieuw_geheim_versleuteld": {
+          "name": "nieuw_geheim_versleuteld",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "laatste_stap": {
+          "name": "laatste_stap",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": -1
+        },
+        "geactiveerd_op": {
+          "name": "geactiveerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nieuw_aangemaakt_op": {
+          "name": "nieuw_aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.beschikbaarheidsdagen": {
+      "name": "beschikbaarheidsdagen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "datum": {
+          "name": "datum",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vestiging_id": {
+          "name": "vestiging_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pauze_aan": {
+          "name": "pauze_aan",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "uitgeschakelde_sloten": {
+          "name": "uitgeschakelde_sloten",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "bijgewerkt_op": {
+          "name": "bijgewerkt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "beschikbaarheidsdagen_vestiging_idx": {
+          "name": "beschikbaarheidsdagen_vestiging_idx",
+          "columns": [
+            {
+              "expression": "vestiging_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "beschikbaarheidsdagen_vestiging_id_vestigingen_id_fk": {
+          "name": "beschikbaarheidsdagen_vestiging_id_vestigingen_id_fk",
+          "tableFrom": "beschikbaarheidsdagen",
+          "tableTo": "vestigingen",
+          "columnsFrom": [
+            "vestiging_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "beschikbaarheidsdagen_datum_uniek": {
+          "name": "beschikbaarheidsdagen_datum_uniek",
+          "nullsNotDistinct": false,
+          "columns": [
+            "datum"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.boeking_gebeurtenissen": {
+      "name": "boeking_gebeurtenissen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "boeking_id": {
+          "name": "boeking_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tijdstip": {
+          "name": "tijdstip",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "boeking_gebeurtenissen_boeking_idx": {
+          "name": "boeking_gebeurtenissen_boeking_idx",
+          "columns": [
+            {
+              "expression": "boeking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "boeking_gebeurtenissen_boeking_id_boekingen_id_fk": {
+          "name": "boeking_gebeurtenissen_boeking_id_boekingen_id_fk",
+          "tableFrom": "boeking_gebeurtenissen",
+          "tableTo": "boekingen",
+          "columnsFrom": [
+            "boeking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "boeking_gebeurtenissen_actor_geldig": {
+          "name": "boeking_gebeurtenissen_actor_geldig",
+          "value": "\"boeking_gebeurtenissen\".\"actor\" in ('klant', 'beheerder', 'systeem')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.boeking_mails": {
+      "name": "boeking_mails",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "boeking_id": {
+          "name": "boeking_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pogingen": {
+          "name": "pogingen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "laatste_poging_op": {
+          "name": "laatste_poging_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verzonden_op": {
+          "name": "verzonden_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fout": {
+          "name": "fout",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "boeking_mails_boeking_type_uniek": {
+          "name": "boeking_mails_boeking_type_uniek",
+          "columns": [
+            {
+              "expression": "boeking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "boeking_mails_boeking_id_boekingen_id_fk": {
+          "name": "boeking_mails_boeking_id_boekingen_id_fk",
+          "tableFrom": "boeking_mails",
+          "tableTo": "boekingen",
+          "columnsFrom": [
+            "boeking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "boeking_mails_status_geldig": {
+          "name": "boeking_mails_status_geldig",
+          "value": "\"boeking_mails\".\"status\" in ('verzonden', 'mislukt')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.boekingen": {
+      "name": "boekingen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "datum": {
+          "name": "datum",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starttijd": {
+          "name": "starttijd",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eindtijd": {
+          "name": "eindtijd",
+          "type": "time",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vestiging_id": {
+          "name": "vestiging_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dealer_id": {
+          "name": "dealer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merk_id": {
+          "name": "merk_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'te_controleren'"
+        },
+        "voornaam": {
+          "name": "voornaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "achternaam": {
+          "name": "achternaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "straat_huisnummer": {
+          "name": "straat_huisnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postcode": {
+          "name": "postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "woonplaats": {
+          "name": "woonplaats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mobiel": {
+          "name": "mobiel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kenteken": {
+          "name": "kenteken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opmerking": {
+          "name": "opmerking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interne_notitie": {
+          "name": "interne_notitie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reden": {
+          "name": "reden",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gecontroleerd_op": {
+          "name": "gecontroleerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geannuleerd_op": {
+          "name": "geannuleerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geanonimiseerd_op": {
+          "name": "geanonimiseerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_status": {
+          "name": "rdw_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_merk": {
+          "name": "rdw_merk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_model": {
+          "name": "rdw_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_kleur": {
+          "name": "rdw_kleur",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_brandstof": {
+          "name": "rdw_brandstof",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_opgehaald_op": {
+          "name": "rdw_opgehaald_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "boekingen_slot_bezet_uniek": {
+          "name": "boekingen_slot_bezet_uniek",
+          "columns": [
+            {
+              "expression": "datum",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starttijd",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"boekingen\".\"status\" in ('te_controleren', 'goedgekeurd')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "boekingen_status_idx": {
+          "name": "boekingen_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "boekingen_datum_idx": {
+          "name": "boekingen_datum_idx",
+          "columns": [
+            {
+              "expression": "datum",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "boekingen_dealer_idx": {
+          "name": "boekingen_dealer_idx",
+          "columns": [
+            {
+              "expression": "dealer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "boekingen_vestiging_id_vestigingen_id_fk": {
+          "name": "boekingen_vestiging_id_vestigingen_id_fk",
+          "tableFrom": "boekingen",
+          "tableTo": "vestigingen",
+          "columnsFrom": [
+            "vestiging_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "boekingen_dealer_id_dealers_id_fk": {
+          "name": "boekingen_dealer_id_dealers_id_fk",
+          "tableFrom": "boekingen",
+          "tableTo": "dealers",
+          "columnsFrom": [
+            "dealer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "boekingen_merk_id_merken_id_fk": {
+          "name": "boekingen_merk_id_merken_id_fk",
+          "tableFrom": "boekingen",
+          "tableTo": "merken",
+          "columnsFrom": [
+            "merk_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "boekingen_status_geldig": {
+          "name": "boekingen_status_geldig",
+          "value": "\"boekingen\".\"status\" in ('te_controleren', 'goedgekeurd', 'afgewezen', 'geannuleerd')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.merken": {
+      "name": "merken",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "merken_naam_uniek": {
+          "name": "merken_naam_uniek",
+          "columns": [
+            {
+              "expression": "lower(\"naam\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dealer_merken": {
+      "name": "dealer_merken",
+      "schema": "",
+      "columns": {
+        "dealer_id": {
+          "name": "dealer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merk_id": {
+          "name": "merk_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dealer_merken_dealer_id_dealers_id_fk": {
+          "name": "dealer_merken_dealer_id_dealers_id_fk",
+          "tableFrom": "dealer_merken",
+          "tableTo": "dealers",
+          "columnsFrom": [
+            "dealer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "dealer_merken_merk_id_merken_id_fk": {
+          "name": "dealer_merken_merk_id_merken_id_fk",
+          "tableFrom": "dealer_merken",
+          "tableTo": "merken",
+          "columnsFrom": [
+            "merk_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "dealer_merken_dealer_id_merk_id_pk": {
+          "name": "dealer_merken_dealer_id_merk_id_pk",
+          "columns": [
+            "dealer_id",
+            "merk_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dealers": {
+      "name": "dealers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toegangscode_hash": {
+          "name": "toegangscode_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toegangscode_versleuteld": {
+          "name": "toegangscode_versleuteld",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toegangscode_vernieuwd_op": {
+          "name": "toegangscode_vernieuwd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "contactpersoon": {
+          "name": "contactpersoon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_email": {
+          "name": "contact_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notities": {
+          "name": "notities",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "dealers_toegangscode_hash_uniek": {
+          "name": "dealers_toegangscode_hash_uniek",
+          "columns": [
+            {
+              "expression": "toegangscode_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vestigingen": {
+      "name": "vestigingen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "dealer_id": {
+          "name": "dealer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "straat_huisnummer": {
+          "name": "straat_huisnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "postcode": {
+          "name": "postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plaats": {
+          "name": "plaats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aanwijzingen": {
+          "name": "aanwijzingen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "vestigingen_dealer_idx": {
+          "name": "vestigingen_dealer_idx",
+          "columns": [
+            {
+              "expression": "dealer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "vestigingen_dealer_id_dealers_id_fk": {
+          "name": "vestigingen_dealer_id_dealers_id_fk",
+          "tableFrom": "vestigingen",
+          "tableTo": "dealers",
+          "columnsFrom": [
+            "dealer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.inloglinks": {
+      "name": "inloglinks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verloopt_op": {
+          "name": "verloopt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gebruikt_op": {
+          "name": "gebruikt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "inloglinks_token_hash_uniek": {
+          "name": "inloglinks_token_hash_uniek",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mailing_klanten": {
+      "name": "mailing_klanten",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "dealer_id": {
+          "name": "dealer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merk_id": {
+          "name": "merk_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voornaam": {
+          "name": "voornaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "achternaam": {
+          "name": "achternaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kenteken": {
+          "name": "kenteken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lijst": {
+          "name": "lijst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_status": {
+          "name": "rdw_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_merk": {
+          "name": "rdw_merk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_model": {
+          "name": "rdw_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_brandstof": {
+          "name": "rdw_brandstof",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_elektrisch": {
+          "name": "rdw_elektrisch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_datum_tenaamstelling": {
+          "name": "rdw_datum_tenaamstelling",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rdw_opgehaald_op": {
+          "name": "rdw_opgehaald_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "volgende_stap": {
+          "name": "volgende_stap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "volgende_verzending_op": {
+          "name": "volgende_verzending_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "laatste_stap": {
+          "name": "laatste_stap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "laatste_verzending_op": {
+          "name": "laatste_verzending_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gestopt_reden": {
+          "name": "gestopt_reden",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gestopt_op": {
+          "name": "gestopt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "bijgewerkt_op": {
+          "name": "bijgewerkt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "mailing_klanten_dealer_kenteken_uniek": {
+          "name": "mailing_klanten_dealer_kenteken_uniek",
+          "columns": [
+            {
+              "expression": "dealer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kenteken",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_klanten_email_hash_idx": {
+          "name": "mailing_klanten_email_hash_idx",
+          "columns": [
+            {
+              "expression": "email_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_klanten_lijst_idx": {
+          "name": "mailing_klanten_lijst_idx",
+          "columns": [
+            {
+              "expression": "lijst",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_klanten_volgende_idx": {
+          "name": "mailing_klanten_volgende_idx",
+          "columns": [
+            {
+              "expression": "volgende_verzending_op",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"mailing_klanten\".\"volgende_stap\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mailing_klanten_dealer_id_dealers_id_fk": {
+          "name": "mailing_klanten_dealer_id_dealers_id_fk",
+          "tableFrom": "mailing_klanten",
+          "tableTo": "dealers",
+          "columnsFrom": [
+            "dealer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "mailing_klanten_merk_id_merken_id_fk": {
+          "name": "mailing_klanten_merk_id_merken_id_fk",
+          "tableFrom": "mailing_klanten",
+          "tableTo": "merken",
+          "columnsFrom": [
+            "merk_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mailing_klanten_stap_geldig": {
+          "name": "mailing_klanten_stap_geldig",
+          "value": "\"mailing_klanten\".\"volgende_stap\" is null or \"mailing_klanten\".\"volgende_stap\" in ('uitnodiging', 'herinnering_1', 'herinnering_2')"
+        },
+        "mailing_klanten_laatste_stap_geldig": {
+          "name": "mailing_klanten_laatste_stap_geldig",
+          "value": "\"mailing_klanten\".\"laatste_stap\" is null or \"mailing_klanten\".\"laatste_stap\" in ('uitnodiging', 'herinnering_1', 'herinnering_2')"
+        },
+        "mailing_klanten_reden_geldig": {
+          "name": "mailing_klanten_reden_geldig",
+          "value": "\"mailing_klanten\".\"gestopt_reden\" is null or \"mailing_klanten\".\"gestopt_reden\" in ('handmatig', 'afgemeld', 'klacht', 'onbruikbaar')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mailing_verzendingen": {
+      "name": "mailing_verzendingen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "klant_id": {
+          "name": "klant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stap": {
+          "name": "stap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "onderwerp": {
+          "name": "onderwerp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tekst": {
+          "name": "tekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "knoptekst": {
+          "name": "knoptekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fout": {
+          "name": "fout",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resend_id": {
+          "name": "resend_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "omgeleid": {
+          "name": "omgeleid",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "gepland_voor": {
+          "name": "gepland_voor",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geclaimd_op": {
+          "name": "geclaimd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verzonden_op": {
+          "name": "verzonden_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dag": {
+          "name": "dag",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "mailing_verzendingen_klant_stap_uniek": {
+          "name": "mailing_verzendingen_klant_stap_uniek",
+          "columns": [
+            {
+              "expression": "klant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stap",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"mailing_verzendingen\".\"status\" in ('bezig', 'verzonden', 'onbekend')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_verzendingen_adres_dag_uniek": {
+          "name": "mailing_verzendingen_adres_dag_uniek",
+          "columns": [
+            {
+              "expression": "email_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dag",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"mailing_verzendingen\".\"status\" in ('bezig', 'verzonden', 'onbekend')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_verzendingen_klant_idx": {
+          "name": "mailing_verzendingen_klant_idx",
+          "columns": [
+            {
+              "expression": "klant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_verzendingen_dag_idx": {
+          "name": "mailing_verzendingen_dag_idx",
+          "columns": [
+            {
+              "expression": "dag",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mailing_verzendingen_resend_idx": {
+          "name": "mailing_verzendingen_resend_idx",
+          "columns": [
+            {
+              "expression": "resend_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mailing_verzendingen_klant_id_mailing_klanten_id_fk": {
+          "name": "mailing_verzendingen_klant_id_mailing_klanten_id_fk",
+          "tableFrom": "mailing_verzendingen",
+          "tableTo": "mailing_klanten",
+          "columnsFrom": [
+            "klant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mailing_verzendingen_status_geldig": {
+          "name": "mailing_verzendingen_status_geldig",
+          "value": "\"mailing_verzendingen\".\"status\" in ('bezig', 'verzonden', 'mislukt', 'onbekend')"
+        },
+        "mailing_verzendingen_stap_geldig": {
+          "name": "mailing_verzendingen_stap_geldig",
+          "value": "\"mailing_verzendingen\".\"stap\" in ('uitnodiging', 'herinnering_1', 'herinnering_2')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mailing_instellingen": {
+      "name": "mailing_instellingen",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "gepauzeerd": {
+          "name": "gepauzeerd",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "herinnering_1_aan": {
+          "name": "herinnering_1_aan",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "herinnering_1_dagen": {
+          "name": "herinnering_1_dagen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
+        "herinnering_2_aan": {
+          "name": "herinnering_2_aan",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "herinnering_2_dagen": {
+          "name": "herinnering_2_dagen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 14
+        },
+        "verzendtijd": {
+          "name": "verzendtijd",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'10:00'"
+        },
+        "alleen_werkdagen": {
+          "name": "alleen_werkdagen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "max_per_dag": {
+          "name": "max_per_dag",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 80
+        },
+        "opruimen_maanden": {
+          "name": "opruimen_maanden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 6
+        },
+        "bijgewerkt_op": {
+          "name": "bijgewerkt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mailing_instellingen_een_rij": {
+          "name": "mailing_instellingen_een_rij",
+          "value": "\"mailing_instellingen\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mailing_templates": {
+      "name": "mailing_templates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "merk_id": {
+          "name": "merk_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stap": {
+          "name": "stap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "onderwerp": {
+          "name": "onderwerp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tekst": {
+          "name": "tekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "knoptekst": {
+          "name": "knoptekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bijgewerkt_op": {
+          "name": "bijgewerkt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "mailing_templates_merk_stap_uniek": {
+          "name": "mailing_templates_merk_stap_uniek",
+          "columns": [
+            {
+              "expression": "coalesce(\"merk_id\", 0)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stap",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mailing_templates_merk_id_merken_id_fk": {
+          "name": "mailing_templates_merk_id_merken_id_fk",
+          "tableFrom": "mailing_templates",
+          "tableTo": "merken",
+          "columnsFrom": [
+            "merk_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mailing_templates_stap_geldig": {
+          "name": "mailing_templates_stap_geldig",
+          "value": "\"mailing_templates\".\"stap\" in ('uitnodiging', 'herinnering_1', 'herinnering_2')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mailing_afmeldingen": {
+      "name": "mailing_afmeldingen",
+      "schema": "",
+      "columns": {
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "bron": {
+          "name": "bron",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ratelimits": {
+      "name": "ratelimits",
+      "schema": "",
+      "columns": {
+        "sleutel": {
+          "name": "sleutel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venster_start": {
+          "name": "venster_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aantal": {
+          "name": "aantal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ratelimits_sleutel_venster_start_pk": {
+          "name": "ratelimits_sleutel_venster_start_pk",
+          "columns": [
+            "sleutel",
+            "venster_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sessies": {
+      "name": "sessies",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verloopt_op": {
+          "name": "verloopt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sessies_token_hash_uniek": {
+          "name": "sessies_token_hash_uniek",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

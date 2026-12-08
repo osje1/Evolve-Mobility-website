@@ -103,7 +103,7 @@ export async function sendPreview(db, selection, now) {
 }
 
 function camel(row) {
-  return { firstName: row.voornaam, lastName: row.achternaam, licensePlate: row.kenteken, rdwBrand: row.rdw_merk, rdwModel: row.rdw_model }
+  return { firstName: row.voornaam, lastName: row.achternaam, licensePlate: row.kenteken, rdwBrand: row.rdw_merk, rdwModel: row.rdw_model, model: row.model }
 }
 
 async function dealerCode(db, dealerId) {

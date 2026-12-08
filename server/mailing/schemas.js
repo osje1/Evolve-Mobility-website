@@ -54,6 +54,7 @@ export const customerSchema = z.object({
   email: emailField,
   kenteken: licensePlateField,
   lijst: listField,
+  model: z.string().trim().max(100, 'Het model is te lang.').nullish(),
   rdw: rdwSchema,
 })
 

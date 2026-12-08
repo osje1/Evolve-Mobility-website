@@ -7,6 +7,7 @@ import { createApp } from '../../server/app.js'
 import { schema } from '../../server/db/client.js'
 import { memoryOutbox, clearMemoryOutbox } from '../../server/mail/mailer.js'
 import { emailHash } from '../../server/mailing/crypto.js'
+import { customerTemplateValues } from '../../server/mailing/common.js'
 
 const { mailingCustomers, mailingUnsubscribes } = schema
 
@@ -99,6 +100,21 @@ describe('customers', () => {
     expect(row.emailHash).toBe(emailHash('jan@voorbeeld.nl'))
     expect(row.emailHash).not.toContain('jan')
     expect(memoryOutbox).toHaveLength(0)
+  })
+
+  it('keeps a model corrected by hand, falls back to the RDW model when empty, and uses it in the mail', async () => {
+    const created = await admin('POST', '/klanten', customer({ model: '  Born VZ  ' }))
+    expect(created.status).toBe(201)
+    expect(created.data.customer.model).toBe('Born VZ')
+    expect(created.data.customer.rdw.model).toBe('Born')
+    const { id } = created.data.customer
+    const cleared = await admin('PUT', `/klanten/${id}`, customer({ model: '' }))
+    expect(cleared.status).toBe(200)
+    expect(cleared.data.customer.model).toBe('Born')
+    const [row] = await db.select().from(mailingCustomers)
+    expect(row.model).toBeNull()
+    expect(customerTemplateValues({ ...row, model: 'Born VZ' }, { brandName: 'Cupra', dealerName: 'Gomes', link: 'x' }).model).toBe('Born VZ')
+    expect(customerTemplateValues(row, { brandName: 'Cupra', dealerName: 'Gomes', link: 'x' }).model).toBe('Born')
   })
 
   it('marks a car that is not electric, without blocking', async () => {

@@ -46,7 +46,7 @@ export function dealerLink(accessCodeEncrypted) {
 
 // Values for the template variables of one customer row.
 export function customerTemplateValues(customer, { brandName, dealerName, link }) {
-  const model = customer.rdwModel ? rdwVehicleDisplay({ brand: customer.rdwBrand, model: customer.rdwModel }).model : ''
+  const model = customer.model ? customer.model : customer.rdwModel ? rdwVehicleDisplay({ brand: customer.rdwBrand, model: customer.rdwModel }).model : ''
   return templateValues({
     firstName: customer.firstName,
     lastName: customer.lastName,

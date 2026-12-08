@@ -253,6 +253,8 @@ export const mailingCustomers = pgTable(
     emailHash: text('email_hash').notNull(),
     licensePlate: text('kenteken').notNull(),
     list: text('lijst').notNull().default(''),
+    // Model as entered in the dashboard (prefilled from the RDW, may be corrected). Null: use the RDW model.
+    model: text('model'),
     rdwStatus: text('rdw_status'),
     rdwBrand: text('rdw_merk'),
     rdwModel: text('rdw_model'),

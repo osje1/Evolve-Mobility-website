@@ -151,7 +151,7 @@ async function claimBatch(db, { now, skipIds, retriedIds }) {
         continue
       }
       const values = customerTemplateValues(
-        { firstName: customer.voornaam, lastName: customer.achternaam, licensePlate: customer.kenteken, rdwBrand: customer.rdw_merk, rdwModel: customer.rdw_model },
+        { firstName: customer.voornaam, lastName: customer.achternaam, licensePlate: customer.kenteken, rdwBrand: customer.rdw_merk, rdwModel: customer.rdw_model, model: customer.model },
         { brandName: customer.merk_naam, dealerName: customer.dealer_naam, link },
       )
       const rendered = renderTemplate(template, values)

@@ -41,6 +41,12 @@ test('mailing screens and mails', async ({ page, db, consoleGuard }, testInfo) =
       await page.screenshot({ path: `screenshots/mailing-${name}-${width}.png`, fullPage: true })
     }
     await page.goto('/beheer/mailing')
+    await page.getByRole('button', { name: 'Klant toevoegen' }).click()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Klant opslaan' }) })
+    await form.getByLabel('Kenteken').fill('cu123p')
+    await expect(form.getByLabel('Model')).toHaveValue('Born')
+    await page.screenshot({ path: `screenshots/mailing-klant-toevoegen-${width}.png`, fullPage: true })
+    await page.goto('/beheer/mailing')
     await page.getByLabel(/Alles in deze filter selecteren/).check()
     await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
     await expect(page.getByRole('dialog').getByTestId('verzend-aantal')).toBeVisible()

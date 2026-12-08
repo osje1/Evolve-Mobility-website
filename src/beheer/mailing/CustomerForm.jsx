@@ -1,6 +1,7 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import ActionButton from '../../ui/ActionButton.jsx'
 import BrandCombobox from '../BrandCombobox.jsx'
+import LicensePlateField from '../../booking/LicensePlateField.jsx'
 import { adminApi, errorMessage } from '../adminApi.js'
 import { inputClass } from '../ui.jsx'
 import { isValidLicensePlate, normalizeLicensePlate } from '../../../shared/validation.js'
@@ -51,6 +52,7 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
     email: initial?.email ?? '',
     kenteken: initial?.licensePlateFormatted ?? '',
     lijst: initial?.list ?? '',
+    model: initial?.model ?? '',
   }))
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState(null)
@@ -58,6 +60,8 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
   const [rdw, setRdw] = useState(initial ? { plate: initial.licensePlate, ...initial.rdw } : null)
   const [rdwLoading, setRdwLoading] = useState(false)
   const brandTouched = useRef(Boolean(initial))
+  const modelTouched = useRef(Boolean(initial))
+  const lookingUp = useRef(null)
   const listId = useId()
 
   const set = (name) => (event) => setValues((current) => ({ ...current, [name]: event.target.value }))
@@ -74,19 +78,38 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
 
   async function lookup() {
     const plate = normalizeLicensePlate(values.kenteken)
-    if (!isValidLicensePlate(plate) || rdw?.plate === plate) return
+    if (!isValidLicensePlate(plate) || rdw?.plate === plate || lookingUp.current === plate) return
+    lookingUp.current = plate
     setRdwLoading(true)
     try {
       const { results } = await adminApi('/mailing/rdw', { method: 'POST', body: { kentekens: [plate] } })
       const result = results[0]
       setRdw(result)
-      if (!brandTouched.current && result.brandId) setValues((current) => ({ ...current, merkId: result.brandId }))
+      // Fill in brand and model from the RDW, unless they were chosen by hand.
+      setValues((current) => ({
+        ...current,
+        merkId: !brandTouched.current && result.brandId ? result.brandId : current.merkId,
+        model: !modelTouched.current && result.model ? result.model : current.model,
+      }))
     } catch {
       setRdw({ plate, status: 'niet_bereikbaar' })
     } finally {
+      lookingUp.current = null
       setRdwLoading(false)
     }
   }
+
+  // Look the plate up as soon as it is complete while typing, not only when the field loses focus.
+  useEffect(() => {
+    const plate = normalizeLicensePlate(values.kenteken)
+    if (!isValidLicensePlate(plate) || rdw?.plate === plate) return undefined
+    const timer = setTimeout(lookup, 400)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values.kenteken])
+
+  const currentRdw = rdw && rdw.plate === normalizeLicensePlate(values.kenteken) ? rdw : null
+  const rdwBrandUnknown = currentRdw?.status === 'gevonden' && !currentRdw.brandId && currentRdw.brand
 
   async function submit(event) {
     event.preventDefault()
@@ -108,7 +131,49 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">
+      <LicensePlateField
+        label="Kenteken"
+        hint="Merk en model worden automatisch opgezocht bij de RDW. U kunt ze daarna nog aanpassen."
+        error={errors.kenteken}
+        status={<RdwLine rdw={currentRdw} loading={rdwLoading} />}
+        value={values.kenteken}
+        onChange={set('kenteken')}
+        onBlur={lookup}
+        placeholder="AB-123-C"
+        autoComplete="off"
+        spellCheck={false}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid content-start gap-1.5">
+          <BrandCombobox
+            label="Merk"
+            options={activeBrands}
+            value={values.merkId}
+            onChange={(merkId) => {
+              brandTouched.current = true
+              setValues((current) => ({ ...current, merkId }))
+            }}
+          />
+          {rdwBrandUnknown && !values.merkId && (
+            <p className="text-sm text-ink-500">De RDW noemt {currentRdw.brand}, dat merk staat niet in de lijst. Kies het merk zelf.</p>
+          )}
+          {errors.merkId && <p className="text-sm font-medium text-red-700">{errors.merkId}</p>}
+        </div>
+        <Field label="Model" error={errors.model} hint="Optioneel. Wordt gebruikt in de mail als het model wordt genoemd.">
+          {(id, describedBy) => (
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              className={inputClass}
+              value={values.model}
+              onChange={(event) => {
+                modelTouched.current = true
+                set('model')(event)
+              }}
+              autoComplete="off"
+            />
+          )}
+        </Field>
         <Field label="Dealer" error={errors.dealerId}>
           {(id, describedBy) => (
             <select id={id} aria-describedby={describedBy} className={inputClass} value={values.dealerId} onChange={chooseDealer}>
@@ -122,46 +187,6 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
             </select>
           )}
         </Field>
-        <div className="grid content-start gap-1.5">
-          <BrandCombobox
-            label="Merk"
-            options={activeBrands}
-            value={values.merkId}
-            onChange={(merkId) => {
-              brandTouched.current = true
-              setValues((current) => ({ ...current, merkId }))
-            }}
-          />
-          {errors.merkId && <p className="text-sm font-medium text-red-700">{errors.merkId}</p>}
-        </div>
-        <Field label="Voornaam" error={errors.voornaam} hint="Leeg laten mag: de aanhef wordt dan Beste klant.">
-          {(id, describedBy) => <input id={id} aria-describedby={describedBy} className={inputClass} value={values.voornaam} onChange={set('voornaam')} autoComplete="off" />}
-        </Field>
-        <Field label="Achternaam" error={errors.achternaam}>
-          {(id, describedBy) => <input id={id} aria-describedby={describedBy} className={inputClass} value={values.achternaam} onChange={set('achternaam')} autoComplete="off" />}
-        </Field>
-        <Field label="E-mailadres" error={errors.email}>
-          {(id, describedBy) => (
-            <input id={id} type="email" aria-describedby={describedBy} aria-invalid={Boolean(errors.email)} className={inputClass} value={values.email} onChange={set('email')} autoComplete="off" />
-          )}
-        </Field>
-        <Field label="Kenteken" error={errors.kenteken}>
-          {(id, describedBy) => (
-            <>
-              <input
-                id={id}
-                aria-describedby={describedBy}
-                aria-invalid={Boolean(errors.kenteken)}
-                className={`${inputClass} uppercase`}
-                value={values.kenteken}
-                onChange={set('kenteken')}
-                onBlur={lookup}
-                autoComplete="off"
-              />
-              <RdwLine rdw={rdw && rdw.plate === normalizeLicensePlate(values.kenteken) ? rdw : null} loading={rdwLoading} />
-            </>
-          )}
-        </Field>
         <Field label="Lijst" error={errors.lijst} hint="Een eigen naam voor deze groep, bijvoorbeeld de maand van de dealerlijst.">
           {(id, describedBy) => (
             <>
@@ -172,6 +197,17 @@ function CustomerForm({ overview, initial, lists = [], onSaved, onCancel }) {
                 ))}
               </datalist>
             </>
+          )}
+        </Field>
+        <Field label="Voornaam" error={errors.voornaam} hint="Leeg laten mag: de aanhef wordt dan Beste klant.">
+          {(id, describedBy) => <input id={id} aria-describedby={describedBy} className={inputClass} value={values.voornaam} onChange={set('voornaam')} autoComplete="off" />}
+        </Field>
+        <Field label="Achternaam" error={errors.achternaam}>
+          {(id, describedBy) => <input id={id} aria-describedby={describedBy} className={inputClass} value={values.achternaam} onChange={set('achternaam')} autoComplete="off" />}
+        </Field>
+        <Field label="E-mailadres" error={errors.email}>
+          {(id, describedBy) => (
+            <input id={id} type="email" aria-describedby={describedBy} aria-invalid={Boolean(errors.email)} className={inputClass} value={values.email} onChange={set('email')} autoComplete="off" />
           )}
         </Field>
       </div>

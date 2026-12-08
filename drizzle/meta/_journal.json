@@ -36,6 +36,13 @@
       "when": 1796757340262,
       "tag": "0004_mailing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796765802465,
+      "tag": "0005_mailing_model",
+      "breakpoints": true
     }
   ]
 }

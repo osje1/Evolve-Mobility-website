@@ -46,13 +46,13 @@ export function fileResponse(body, { contentType, filename }) {
 
 const MAX_BODY_BYTES = 20 * 1024
 
-export async function readJson(request) {
+export async function readJson(request, { maxBytes = MAX_BODY_BYTES } = {}) {
   const contentType = request.headers.get('content-type') ?? ''
   if (!contentType.toLowerCase().startsWith('application/json')) {
     throw new HttpError(415, { error: 'unsupported_media_type', message: 'Verwacht JSON.' })
   }
   const text = await request.text()
-  if (text.length > MAX_BODY_BYTES) {
+  if (text.length > maxBytes) {
     throw new HttpError(413, { error: 'payload_too_large', message: 'De aanvraag is te groot.' })
   }
   try {

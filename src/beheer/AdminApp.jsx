@@ -10,6 +10,7 @@ const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
 const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
 const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
 const DealersPage = lazy(() => import('./DealersPage.jsx'))
+const MailingPage = lazy(() => import('./mailing/MailingPage.jsx'))
 const CleanupPage = lazy(() => import('./CleanupPage.jsx'))
 const SecurityPage = lazy(() => import('./SecurityPage.jsx'))
 
@@ -65,6 +66,7 @@ function AdminApp() {
         <Route path="boekingen/:id" element={<Suspense fallback={null}><BookingDetailPage /></Suspense>} />
         <Route path="dagplanning/:date" element={<Suspense fallback={null}><DayPlanPage /></Suspense>} />
         <Route path="dealers" element={<Suspense fallback={null}><DealersPage /></Suspense>} />
+        <Route path="mailing/*" element={<Suspense fallback={null}><MailingPage /></Suspense>} />
         <Route path="opruimen" element={<Suspense fallback={null}><CleanupPage /></Suspense>} />
         <Route path="beveiliging" element={<Suspense fallback={null}><SecurityPage /></Suspense>} />
         <Route path="*" element={<p className="text-ink-700">Pagina niet gevonden.</p>} />

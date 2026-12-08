@@ -8,6 +8,7 @@ import { sendNewBookingMails } from './services/notifications.js'
 import { enrichBookingVehicle } from './services/vehicle.js'
 import { authRoutes } from './routes/auth.js'
 import { adminRoutes } from './routes/admin.js'
+import { mailingAdminRoutes, mailingPublicRoutes } from './routes/mailing.js'
 import { findSession } from './services/auth.js'
 import { SESSION_COOKIE } from '../shared/config.js'
 
@@ -38,7 +39,11 @@ function sameOrigin(request) {
 }
 
 export function createApp(options = {}) {
-  const routes = [...publicRoutes, ...authRoutes, ...adminRoutes, ...(options.extraRoutes ?? [])]
+  // An injected clock and extra routes exist for tests only (time travel). They never run in production.
+  if ((options.now || options.extraRoutes) && process.env.VERCEL_ENV === 'production') {
+    throw new Error('Injected clock and extra routes are not allowed in production')
+  }
+  const routes = [...publicRoutes, ...authRoutes, ...adminRoutes, ...mailingAdminRoutes, ...mailingPublicRoutes, ...(options.extraRoutes ?? [])]
   const ctx = {
     now: options.now ?? (() => new Date()),
     connectionString: options.connectionString,

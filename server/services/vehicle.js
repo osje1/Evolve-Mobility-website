@@ -12,11 +12,14 @@ const TIMEOUT_MS = 4000
 
 // Fixed answers for automated tests (VEHICLE_LOOKUP=fake), so tests never depend on the internet.
 const FAKE_VEHICLES = {
-  AB123C: { brand: 'FORD', model: 'MUSTANG MACH-E', color: 'WIT', fuel: 'elektrisch' },
-  XX99XX: { brand: 'MITSUBISHI', model: 'MITSUBISHI OUTLANDER', color: 'GRIJS', fuel: 'plugin_hybride' },
-  '1ABC23': { brand: 'TOYOTA', model: 'TOYOTA AURIS', color: 'BLAUW', fuel: 'hybride' },
-  GBXX12: { brand: 'VOLKSWAGEN', model: 'GOLF', color: 'ZWART', fuel: 'benzine' },
-  XX12XX: { brand: 'MERCEDES-BENZ', model: 'EQA 250', color: 'GRIJS', fuel: 'elektrisch' },
+  AB123C: { brand: 'FORD', model: 'MUSTANG MACH-E', color: 'WIT', fuel: 'elektrisch', registeredOn: '2026-11-12' },
+  XX99XX: { brand: 'MITSUBISHI', model: 'MITSUBISHI OUTLANDER', color: 'GRIJS', fuel: 'plugin_hybride', registeredOn: '2026-10-01' },
+  '1ABC23': { brand: 'TOYOTA', model: 'TOYOTA AURIS', color: 'BLAUW', fuel: 'hybride', registeredOn: '2019-05-20' },
+  GBXX12: { brand: 'VOLKSWAGEN', model: 'GOLF', color: 'ZWART', fuel: 'benzine', registeredOn: '2024-02-02' },
+  XX12XX: { brand: 'MERCEDES-BENZ', model: 'EQA 250', color: 'GRIJS', fuel: 'elektrisch', registeredOn: '2026-11-20' },
+  CU123P: { brand: 'CUPRA', model: 'BORN', color: 'GRIJS', fuel: 'elektrisch', registeredOn: '2026-11-12' },
+  CU456P: { brand: 'CUPRA', model: 'BORN', color: 'ZWART', fuel: 'elektrisch', registeredOn: '2026-11-18' },
+  VW789E: { brand: 'VW', model: 'ID.3', color: 'WIT', fuel: 'elektrisch', registeredOn: '2026-11-25' },
 }
 
 export class VehicleError extends Error {
@@ -33,7 +36,14 @@ async function getJson(url, plate) {
   return response.json()
 }
 
-// Returns { status: 'gevonden', brand, model, color, fuel } or { status: 'niet_gevonden' }.
+// RDW dates are written as YYYYMMDD.
+function rdwDate(value) {
+  const match = /^(\d{4})(\d{2})(\d{2})$/.exec(String(value ?? ''))
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : null
+}
+
+// Returns { status: 'gevonden', brand, model, color, fuel, registeredOn } or { status: 'niet_gevonden' }.
+// registeredOn: date of the current registration (tenaamstelling), 'YYYY-MM-DD' or null.
 // Throws VehicleError (503) when the RDW cannot be reached, and (422) for an invalid plate.
 export async function lookupVehicle(value) {
   const plate = normalizeLicensePlate(value)
@@ -60,6 +70,7 @@ export async function lookupVehicle(value) {
     model: vehicle.handelsbenaming ?? '',
     color: vehicle.eerste_kleur && vehicle.eerste_kleur !== 'Niet geregistreerd' ? vehicle.eerste_kleur : null,
     fuel: classifyFuel(fuels),
+    registeredOn: rdwDate(vehicle.datum_tenaamstelling),
   }
 }
 

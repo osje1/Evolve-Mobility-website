@@ -186,3 +186,10 @@ export function formatDateNumeric(date) {
   if (!parts) throw new Error('Invalid date')
   return `${pad(parts.day)}-${pad(parts.month)}-${parts.year}`
 }
+
+const mediumDateFormatter = new Intl.DateTimeFormat('nl-NL', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })
+
+// "12 november 2026"
+export function formatDateMedium(date) {
+  return mediumDateFormatter.format(dateAtNoonUtc(date))
+}

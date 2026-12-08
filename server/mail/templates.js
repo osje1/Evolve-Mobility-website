@@ -77,7 +77,7 @@ function detailsTable(rows) {
 <tr><td style="padding:16px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table></td></tr></table>`
 }
 
-function layout({ title, preheader, content }) {
+function layout({ title, preheader, content, footerHtml }) {
   return `<!doctype html>
 <html lang="nl">
 <head>
@@ -108,7 +108,7 @@ ${GMAIL_CSS}
 ${content}
 </td></tr>
 <tr><td style="padding:20px 28px;font-family:${FONT};font-size:13px;line-height:1.5;${ink(COLORS.muted)}text-align:center;">
-${gmailWhite(`Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}`)}
+${gmailWhite(footerHtml ?? `Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}`)}
 </td></tr>
 </table>
 </td></tr>
@@ -116,6 +116,23 @@ ${gmailWhite(`Evolve Mobility, ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}
 </body>
 </html>`
 }
+
+// Building blocks for other mail types (mailing), so every mail shares one look.
+function subheading(text) {
+  return `<h2 style="margin:24px 0 10px;font-family:${HEADING_FONT};font-size:18px;line-height:1.35;font-weight:600;${ink(COLORS.heading)}">${gmailWhite(escapeHtml(text))}</h2>`
+}
+
+function bulletList(items) {
+  const rows = items
+    .map(
+      (item) => `<tr><td style="padding:0 10px 8px 0;vertical-align:top;font-family:${FONT};font-size:16px;line-height:1.6;${ink(COLORS.link)}">${gmailWhite('&#8226;')}</td>
+<td style="padding:0 0 8px;vertical-align:top;font-family:${FONT};font-size:16px;line-height:1.6;${ink(COLORS.text)}">${gmailWhite(escapeHtml(item))}</td></tr>`,
+    )
+    .join('')
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">${rows}</table>`
+}
+
+export const mailParts = { p, heading, subheading, bulletList, button, link, layout, escapeHtml, ink, COLORS, FONT }
 
 function locationLines(location) {
   return [location.name, location.street, `${location.postalCode} ${location.city}`]

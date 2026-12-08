@@ -22,7 +22,22 @@ const trustForwardedFor = isTest
 const port = Number(process.env.API_PORT ?? 3001)
 
 const { createApp } = await import('../server/app.js')
-const app = createApp()
+// Test mode only: a clock the end to end tests can move (time travel for the mailing reminders).
+// createApp refuses an injected clock in production.
+let fakeNow = null
+const testRoutes = [
+  {
+    method: 'POST',
+    pattern: /^\/api\/test\/klok$/,
+    public: true,
+    handler: async ({ request }) => {
+      const body = await request.json().catch(() => ({}))
+      fakeNow = body.now ? new Date(body.now) : null
+      return new Response(JSON.stringify({ now: (fakeNow ?? new Date()).toISOString() }), { headers: { 'Content-Type': 'application/json' } })
+    },
+  },
+]
+const app = isTest ? createApp({ now: () => fakeNow ?? new Date(), extraRoutes: testRoutes }) : createApp()
 
 const server = http.createServer(async (req, res) => {
   try {

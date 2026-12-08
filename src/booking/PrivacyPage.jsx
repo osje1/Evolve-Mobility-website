@@ -40,6 +40,21 @@ function PrivacyPage() {
             </p>
           </section>
           <section>
+            <h2 className="text-xl font-semibold">Uitnodiging namens uw dealer</h2>
+            {/* Concept: Oscar checks this section (role towards the dealer, retention period). */}
+            <p className="mt-2 rounded-xl border border-flare-200 bg-flare-50 p-3 text-sm text-flare-900">Concepttekst, wordt nog gecontroleerd.</p>
+            <p className="mt-2">
+              Heeft u een nieuwe auto gekocht bij een dealer waarmee wij samenwerken, dan ontvangen wij van die dealer uw naam, e-mailadres, kenteken en het
+              merk van uw auto. Wij gebruiken deze gegevens alleen om u in opdracht van de dealer uit te nodigen voor de gratis training, met daarna hoogstens
+              twee herinneringen. Het merk, model, de brandstof en de datum van tenaamstelling van uw auto zoeken wij op bij de openbare gegevens van de RDW.
+            </p>
+            <p className="mt-2">
+              In deze mails gebruiken wij geen tracking: wij zien niet of u een mail opent of op een link klikt. Onderaan elke mail kunt u zich afmelden. Daarna
+              bewaren wij alleen een onherleidbare code van uw e-mailadres, zodat u geen mail meer van ons ontvangt. Gegevens van klanten die geen afspraak maken,
+              verwijderen wij uiterlijk {DEFAULT_CLEANUP_MONTHS} maanden na de laatste mail.
+            </p>
+          </section>
+          <section>
             <h2 className="text-xl font-semibold">Hoe lang wij uw gegevens bewaren</h2>
             <p className="mt-2">
               Uw persoonsgegevens worden uiterlijk {DEFAULT_CLEANUP_MONTHS} maanden na de datum van uw afspraak verwijderd.

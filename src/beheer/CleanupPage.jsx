@@ -4,6 +4,7 @@ import { adminApi, errorMessage } from './adminApi.js'
 import { ConfirmDialog, LoadState, PageHeader, Panel, inputClass, useAdminData, useFlash } from './ui.jsx'
 import { formatDateLong } from '../../shared/time.js'
 import { DEFAULT_CLEANUP_MONTHS } from '../../shared/config.js'
+import MailingCleanupPanel from './mailing/MailingCleanupPanel.jsx'
 
 function CleanupPage() {
   const [months, setMonths] = useState(DEFAULT_CLEANUP_MONTHS)
@@ -59,6 +60,7 @@ function CleanupPage() {
           )}
         </LoadState>
       </Panel>
+      <MailingCleanupPanel />
     </div>
   )
 }

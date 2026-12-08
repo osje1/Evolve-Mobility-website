@@ -1,8 +1,8 @@
 // Mailing in the dashboard, end to end through the real screens and the test API (file transport,
 // fake RDW, test database). The send logic itself is covered in detail by the API tests.
 import { eq } from 'drizzle-orm'
-import { test, expect, latestMail, loginAsAdmin } from './fixtures.js'
-import { createBrand, createDealer } from '../helpers/fixtures.js'
+import { test, expect, latestMail, loginAsAdmin, readMails } from './fixtures.js'
+import { createBrand, createDealer, createMailingCustomer, makeMailingTemplatesSendable } from '../helpers/fixtures.js'
 import { schema } from '../../server/db/client.js'
 
 const { mailingCustomers } = schema
@@ -164,4 +164,166 @@ test('templates: own text per brand with fallback to Standaard, live preview, te
   await page.getByRole('dialog').getByRole('button', { name: 'Terugzetten' }).click()
   await expect(page.getByText('Cupra gebruikt weer de Standaard tekst.')).toBeVisible()
   await expect(page.getByLabel('Onderwerp', { exact: true })).toHaveValue('Uw gratis training Elektrisch Rijden voor uw {{merk}}')
+})
+
+// The test API server has a movable clock (only in test mode). Always set back afterwards.
+async function setClock(page, now) {
+  const response = await page.request.post('/api/test/klok', { data: { now } })
+  expect(response.ok()).toBe(true)
+}
+
+test('select and send: confirmation with count, skipped, template and example; double click sends once; log and statuses', async ({ page, db }) => {
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Bert', email: 'bert@voorbeeld.nl', licensePlate: 'CU456P' })
+  await createMailingCustomer(db, {
+    dealerId: dealer.id,
+    brandId: cupra.id,
+    firstName: 'Cees',
+    email: 'cees@voorbeeld.nl',
+    licensePlate: 'VW789E',
+    lastStep: 'uitnodiging',
+    lastSentAt: new Date(Date.now() - 86400000),
+    nextStep: 'herinnering_1',
+    nextSendAt: new Date(Date.now() + 6 * 86400000),
+  })
+  await loginAsAdmin(page, '/beheer/mailing')
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
+  await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('1')
+
+  const known = new Set((await readMails()).map((mail) => mail.id))
+  await page.getByLabel(/Alles in deze filter selecteren/).check()
+  await expect(page.getByText('3 klanten geselecteerd')).toBeVisible()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Uitnodiging versturen' })
+  await expect(dialog.getByTestId('verzend-aantal')).toHaveText('2')
+  await expect(dialog).toContainText('1 heeft de uitnodiging al gekregen')
+  await expect(dialog).toContainText('Cupra (2): Standaard')
+  await expect(dialog).toContainText('Maximaal 80 mailingmails per dag, vandaag al 0 verstuurd. Alles kan vandaag uit.')
+  await expect(dialog.getByRole('figure', { name: 'Voorbeeld van de mail' })).toContainText('Beste Anna,')
+
+  await dialog.getByRole('button', { name: 'Testmail naar mezelf' }).click()
+  await expect(dialog.getByText('Testmail voor Anna Test verstuurd naar info@evolvemobility.nl.')).toBeVisible()
+
+  await dialog.getByRole('button', { name: 'Verstuur 2 uitnodigingen' }).dblclick()
+  await expect(page.getByText('2 uitnodigingen in de wachtrij gezet. 2 mails verstuurd (naar het beheeradres, testomgeving).')).toBeVisible()
+  await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('3')
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('0')
+  // Real sends carry an idempotency key; the test mail to self does not. Exactly one per customer.
+  const realSends = async () => (await readMails()).filter((mail) => !known.has(mail.id) && mail.idempotencyKey && /Beste (Anna|Bert),/.test(mail.text))
+  await expect.poll(async () => (await realSends()).length).toBe(2)
+  const sent = await realSends()
+  expect(sent.map((mail) => /Beste (\w+),/.exec(mail.text)[1]).sort()).toEqual(['Anna', 'Bert'])
+  expect(sent.every((mail) => mail.subject === '[TEST] Uw gratis training Elektrisch Rijden voor uw Cupra')).toBe(true)
+  expect(sent.every((mail) => mail.to === 'info@evolvemobility.nl' && mail.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click')).toBe(true)
+
+  // Sending the same selection again: nobody is invited twice.
+  await page.getByLabel(/Alles in deze filter selecteren/).check()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  await expect(dialog.getByTestId('verzend-aantal')).toHaveText('0')
+  await expect(dialog).toContainText('3 heeft de uitnodiging al gekregen')
+  await expect(dialog.getByRole('button', { name: 'Versturen' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Terug' }).click()
+
+  // Status filter and the log.
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption({ label: 'Uitnodiging verstuurd' })
+  await expect(page.getByText('3 klanten', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Verzendlog' }).click()
+  const log = page.getByRole('list', { name: 'Verzendlog' })
+  await expect(log.getByRole('listitem')).toHaveCount(2)
+  await expect(log).toContainText('Uitnodiging: Uw gratis training Elektrisch Rijden voor uw Cupra')
+  await expect(log.getByText('Test', { exact: true })).toHaveCount(2)
+})
+
+test('reminders with the test clock, settings and the emergency stop', async ({ page, db }) => {
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
+  await loginAsAdmin(page, '/beheer/mailing')
+  try {
+    await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
+    await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Verstuur 1 uitnodiging' }).click()
+    await expect(page.getByText('1 uitnodiging in de wachtrij gezet. 1 mail verstuurd')).toBeVisible()
+
+    // Settings: the explanation, and a shorter interval for reminder 1.
+    await page.getByRole('link', { name: 'Instellingen' }).click()
+    await expect(page.getByTestId('interval-uitleg')).toHaveText(
+      'Een gewijzigd aantal dagen geldt voor elke herinnering die nog niet is verstuurd, gerekend vanaf de laatst verstuurde mail.',
+    )
+    await page.getByLabel('Dagen na de uitnodiging').fill('3')
+    await page.getByRole('button', { name: 'Opslaan' }).click()
+    await expect(page.getByText('Opgeslagen. De volgende herinnering van 1 klant is opnieuw gepland.')).toBeVisible()
+
+    // Emergency stop.
+    await page.getByRole('button', { name: 'Mailing pauzeren' }).click()
+    await expect(page.getByText('Mailing is gepauzeerd. Er gaan geen mails uit')).toBeVisible()
+    await setClock(page, new Date(Date.now() + 8 * 86400000).toISOString())
+    await page.getByRole('link', { name: 'Klanten' }).click()
+    await page.getByRole('button', { name: 'Nu verwerken' }).click()
+    await expect(page.getByText('Mailing is gepauzeerd, er is niets verstuurd.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Mailing hervatten' }).click()
+    await expect(page.getByText('Mailing is hervat.')).toBeVisible()
+    await page.getByRole('button', { name: 'Nu verwerken' }).click()
+    await expect(page.getByText('1 mail verstuurd (naar het beheeradres, testomgeving).')).toBeVisible()
+    await expect(page.getByTestId('aantal-herinnering_1')).toHaveText('1')
+
+    await page.goto(`/beheer/mailing/klanten/${customer.id}`)
+    await expect(page.getByText('Herinnering 1: Verstuurd (testomgeving, naar het beheeradres)')).toBeVisible()
+    await expect(page.getByText(/^Gepland: Herinnering 2$/)).toBeVisible()
+  } finally {
+    await setClock(page, null)
+  }
+})
+
+test('unsubscribing through the link in a sent mail: opening changes nothing, the button does', async ({ page, db, consoleGuard }) => {
+  consoleGuard.allow(/status of 404/)
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
+  await loginAsAdmin(page, '/beheer/mailing')
+  const known = new Set((await readMails()).map((mail) => mail.id))
+  await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Verstuur 1 uitnodiging' }).click()
+  await expect(page.getByText('1 uitnodiging in de wachtrij gezet.')).toBeVisible()
+  const mail = await latestMail((item) => !known.has(item.id) && item.idempotencyKey && item.text.includes('Beste Anna,'))
+  const link = /deze link: (http:\/\/localhost:\d+\/afmelden\/[A-Za-z0-9_.-]+)/.exec(mail.text)[1]
+  expect(mail.html).toContain(link)
+  expect(mail.headers['List-Unsubscribe']).toBe(`<${link.replace('/afmelden/', '/api/mailing/afmelden/')}>`)
+
+  await page.goto(link)
+  await expect(page.getByRole('heading', { level: 1, name: 'Afmelden' })).toBeVisible()
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
+  expect(await db.select().from(schema.mailingUnsubscribes)).toHaveLength(0)
+  await page.getByRole('button', { name: 'Afmelden' }).click()
+  await expect(page.getByText('U bent afgemeld.')).toBeVisible()
+  expect(await db.select().from(schema.mailingUnsubscribes)).toHaveLength(1)
+  // Opening the link again shows that it is done.
+  await page.reload()
+  await expect(page.getByText('U bent afgemeld.')).toBeVisible()
+  await page.goto('/afmelden/ongeldig.token')
+  await expect(page.getByText('Deze afmeldlink is niet geldig.')).toBeVisible()
+
+  await page.goto(`/beheer/mailing/klanten/${customer.id}`)
+  await expect(page.getByText('Afgemeld via de link in de mail')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reeks hervatten' })).toHaveCount(0)
+})
+
+test('removing a list on the Opruimen page, after confirmation', async ({ page, db, consoleGuard }) => {
+  consoleGuard.allow(/status of 404/)
+  const { cupra, dealer } = await arrange(db)
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, email: 'a@voorbeeld.nl', licensePlate: 'CU111P', list: 'December' })
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, email: 'b@voorbeeld.nl', licensePlate: 'CU222P', list: 'December' })
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, email: 'c@voorbeeld.nl', licensePlate: 'CU333P', list: 'Januari' })
+  await loginAsAdmin(page, '/beheer/opruimen')
+  const panel = page.getByRole('main')
+  await expect(panel.getByText(/: 0 klanten, 0 logregels\./)).toBeVisible()
+  await panel.getByRole('combobox', { name: 'Lijst', exact: true }).selectOption('December')
+  await panel.getByRole('button', { name: 'Lijst verwijderen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Definitief verwijderen' }).click()
+  await expect(panel.getByText('Lijst December verwijderd: 2 klanten.')).toBeVisible()
+  expect((await db.select().from(mailingCustomers)).map((row) => row.list)).toEqual(['Januari'])
 })

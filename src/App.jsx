@@ -16,6 +16,7 @@ const Contact = lazy(() => import('./pages/Contact.jsx'))
 // Booking system: own layout without the site navigation, loaded only when visited.
 const BookingPage = lazy(() => import('./booking/BookingPage.jsx'))
 const PrivacyPage = lazy(() => import('./booking/PrivacyPage.jsx'))
+const UnsubscribePage = lazy(() => import('./booking/UnsubscribePage.jsx'))
 const AdminApp = lazy(() => import('./beheer/AdminApp.jsx'))
 
 function Site() {
@@ -50,6 +51,7 @@ function App() {
         <Routes>
           <Route path="/datuminplannen/:code" element={<BookingPage />} />
           <Route path="/privacyverklaring" element={<PrivacyPage />} />
+          <Route path="/afmelden/:token" element={<UnsubscribePage />} />
           <Route path="/beheer/*" element={<AdminApp />} />
           <Route path="/dashboard/*" element={<DashboardRedirect />} />
           <Route path="/Dashboard/*" element={<DashboardRedirect />} />

@@ -68,3 +68,26 @@ export function bookingBody(overrides = {}) {
     ...overrides,
   }
 }
+
+// Mailing: a customer straight in the database (status Nieuw unless overridden).
+export async function createMailingCustomer(db, { dealerId, brandId, email, licensePlate, firstName = 'Jan', lastName = 'Test', ...rest }) {
+  const { emailHash } = await import('../../server/mailing/crypto.js')
+  const [customer] = await db
+    .insert(schema.mailingCustomers)
+    .values({ dealerId, brandId, firstName, lastName, email, emailHash: emailHash(email), licensePlate, ...rest })
+    .returning()
+  return customer
+}
+
+// The default templates block sending (validity sentence in brackets): replace it, as Oscar will.
+export async function makeMailingTemplatesSendable(db) {
+  const { ensureMailingDefaults, DEFAULT_TEMPLATES } = await import('../../server/mailing/defaults.js')
+  const { and, eq, isNull } = await import('drizzle-orm')
+  await ensureMailingDefaults(db)
+  for (const template of DEFAULT_TEMPLATES) {
+    await db
+      .update(schema.mailingTemplates)
+      .set({ body: template.body.replace(/\[[^\]]*\]/g, 'Dit aanbod is drie maanden geldig.') })
+      .where(and(isNull(schema.mailingTemplates.brandId), eq(schema.mailingTemplates.step, template.step)))
+  }
+}

@@ -99,10 +99,14 @@ export function toCustomer(row) {
   }
 }
 
+export async function listNames(db) {
+  const { rows } = await db.execute(sql`select lijst, count(*)::int as aantal from mailing_klanten group by lijst order by lijst`)
+  return rows.map((row) => ({ name: row.lijst, count: row.aantal }))
+}
+
 export async function listCustomers(db, filters) {
   const { rows, truncated } = await queryCustomers(db, filters)
-  const lists = await db.execute(sql`select lijst, count(*)::int as aantal from mailing_klanten group by lijst order by lijst`)
-  return { customers: rows.map(toCustomer), truncated, lists: lists.rows.map((row) => ({ name: row.lijst, count: row.aantal })) }
+  return { customers: rows.map(toCustomer), truncated, lists: await listNames(db) }
 }
 
 export async function customerIdsForFilters(db, filters) {

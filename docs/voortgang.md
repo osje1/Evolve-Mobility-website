@@ -157,6 +157,19 @@ Op verzoek van Oscar:
 
 Nog te doen door Oscar: inloggen via `www.evolvemobility.nl/dashboard` (eerst met een link per e-mail), daarna onder Beveiliging de authenticator instellen, echte dealers en dagen toevoegen, de privacytekst afmaken, verwerkersafspraken met dealers, en Vercel Pro voordat klanten een link krijgen.
 
+## Mailing (branch `mailing`, december 2026)
+
+Zie `docs/mailing.md` voor het plan en alle gemaakte keuzes.
+
+- [x] Fase 0: plan
+- [x] Fase 1: datamodel, migratie 0004 (alleen nieuwe tabellen), standaardtemplates
+- [x] Fase 2: klanten, RDW, import
+- [x] Fase 3: templates (testmails per type naar info@evolvemobility.nl verstuurd)
+- [x] Fase 4: verzendlogica en cron
+- [x] Fase 5: selecteren en verzenden, statussen, log, instellingen
+- [ ] Fase 6: afmelden, bounces, opruimen, privacy
+- [ ] Fase 7: koppeling met boekingen, weergave bij Te controleren, eindcontrole
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel
@@ -207,3 +220,25 @@ Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1
 7. Na de merge op productie: een keer inloggen op https://www.evolvemobility.nl/beheer en een klantlink openen.
 8. Eens per maand (of vaker) "Opruimen" draaien in het dashboard; dat gebeurt niet automatisch.
 9. Overweeg het voorstel om de preview een eigen database te geven (zie `docs/boekingssysteem.md`, "Voorstel: preview veilig testen").
+
+### 5. Mailing (branch `mailing`)
+
+Niets hiervan is al gedaan. Volgorde aanhouden.
+
+1. **Testmails bekijken.** In info@evolvemobility.nl staan drie mails met "[TEST]": de uitnodiging, herinnering 1 en herinnering 2. Ze komen van `training@mail.evolvemobility.nl`. Controleer opmaak, donkere modus en de map spam.
+2. **Geldigheidszin vervangen.** In alle drie de standaardteksten staat "[Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.]". Zolang er tekst tussen vierkante haken staat, verstuurt het systeem niets. Pas de zin aan (zonder haken) onder Mailing, Templates.
+3. **Voettekst controleren.** Elke mail eindigt met: "U ontvangt deze e-mail in opdracht van uw dealer {{dealer}}, omdat u een nieuwe auto heeft gekocht. Wilt u geen herinneringen meer ontvangen? Meld u dan af via deze link." Deze tekst staat vast in `shared/config.js` (`MAILING_FOOTER`). Laat weten als hij anders moet.
+4. **Privacytekst controleren.** Op `/privacyverklaring` staat een nieuwe alinea over de uitnodigingen namens de dealer, gemarkeerd als concept. Controleer vooral de rol van Evolve Mobility (verwerker namens de dealer) en de bewaartermijn.
+5. **Omgevingsvariabelen in Vercel** (Settings, Environment Variables, niet zelf door Claude toegevoegd):
+
+   | Naam | Waarde | Omgevingen |
+   |---|---|---|
+   | `CRON_SECRET` | een nieuwe willekeurige waarde, maak hem met `openssl rand -hex 32` | alleen Production |
+   | `RESEND_WEBHOOK_SECRET` | het geheim `whsec_...` uit Resend (punt 6), optioneel | alleen Production |
+
+   Zonder `CRON_SECRET` weigert de dagelijkse ronde (401) en gaan herinneringen alleen via "Nu verwerken". Zonder `RESEND_WEBHOOK_SECRET` werkt alles, alleen stopt een reeks niet automatisch na een harde bounce of een spammelding.
+6. **Resend webhook (optioneel).** In Resend, Webhooks, Add endpoint: adres `https://www.evolvemobility.nl/api/mailing/webhook/resend`, gebeurtenissen `email.bounced`, `email.complained` en `email.suppressed`. Kopieer daarna het Signing secret (`whsec_...`) naar `RESEND_WEBHOOK_SECRET`.
+7. **Migratie 0004 op `neondb`, voor de merge.** Deze maakt vijf nieuwe tabellen aan en wijzigt niets aan bestaande tabellen (zie `drizzle/0004_mailing.sql`). Moet voor de merge, omdat Te controleren na de merge ook in `mailing_klanten` kijkt. Opdracht: `npm run db:migrate` met de gewone `.env.local` (die wijst naar `neondb`). Claude heeft dit niet gedaan.
+8. **Merge** van `mailing` naar `main` (doe jij). Vercel maakt dan de cron aan: dagelijks om 09:00 UTC (10:00 in de winter, 11:00 in de zomer).
+9. **Eerste proef in productie**, zie de veilige testlijst in het eindrapport: eerst een klant met je eigen e-mailadres, pas daarna een echte dealerlijst.
+

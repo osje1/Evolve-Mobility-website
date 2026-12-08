@@ -14,6 +14,8 @@ export const test = base.extend({
   db: async ({}, use) => {
     const { db, close } = testDb()
     await truncateAll(db)
+    // Send ids start at 1 again: let the test API forget the idempotency keys of earlier tests.
+    await fetch(`http://localhost:3101/api/test/mailsleutels-wissen`, { method: 'POST' })
     await use(db)
     await close()
   },

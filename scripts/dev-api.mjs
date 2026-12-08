@@ -36,6 +36,16 @@ const testRoutes = [
       return new Response(JSON.stringify({ now: (fakeNow ?? new Date()).toISOString() }), { headers: { 'Content-Type': 'application/json' } })
     },
   },
+  {
+    method: 'POST',
+    pattern: /^\/api\/test\/mailsleutels-wissen$/,
+    public: true,
+    handler: async () => {
+      const { clearFileKeys } = await import('../server/mail/mailer.js')
+      clearFileKeys()
+      return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } })
+    },
+  },
 ]
 const app = isTest ? createApp({ now: () => fakeNow ?? new Date(), extraRoutes: testRoutes }) : createApp()
 

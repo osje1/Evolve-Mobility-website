@@ -17,6 +17,7 @@ import {
   getCustomer,
   importCustomers,
   listCustomers,
+  listNames,
   previewImport,
   rdwForPlates,
   readCustomerFilters,
@@ -127,6 +128,7 @@ export const mailingAdminRoutes = [
   route('POST', re('\\/klanten\\/(\\d+)\\/hervatten'), async ({ db, params: [id], ctx }) => orNotFound(await resumeCustomer(db, toId(id), ctx.now()))),
   route('POST', re('\\/klanten\\/(\\d+)\\/rdw'), async ({ db, params: [id], ctx }) => orNotFound(await refreshRdw(db, toId(id), ctx.now()))),
   route('POST', re('\\/rdw'), async ({ db, request }) => json(200, { results: await rdwForPlates(db, (await parse(plateListSchema, request)).kentekens) })),
+  route('GET', re('\\/lijsten'), async ({ db }) => json(200, { lists: await listNames(db) })),
   route('POST', re('\\/lijsten\\/verwijderen'), async ({ db, request }) => json(200, await deleteList(db, (await parse(listNameSchema, request)).lijst))),
 
   // Importeren

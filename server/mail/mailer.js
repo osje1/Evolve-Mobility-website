@@ -21,6 +21,12 @@ export function clearMemoryOutbox() {
   memoryKeys.clear()
 }
 
+// The test server forgets the idempotency keys of the file transport when a test empties the database,
+// because the send ids (and so the keys) start again at 1. In production ids are never reused.
+export function clearFileKeys() {
+  fileKeys.clear()
+}
+
 function transportName() {
   return process.env.MAIL_TRANSPORT ?? (process.env.VERCEL ? 'resend' : 'file')
 }
@@ -56,9 +62,10 @@ async function sendWithResend(message) {
     if (!response.ok) {
       const data = await response.json().catch(() => ({}))
       const name = typeof data?.name === 'string' ? data.name.slice(0, 60) : null
-      // A reused idempotency key: the original request was handled or is still running, so the outcome
-      // of this mail is not known. Everything else is a definite refusal with a status code.
-      const outcome = IDEMPOTENCY_CONFLICTS.has(name) ? 'unknown' : 'refused'
+      // A reused idempotency key: the original request was handled or is still running. A server error
+      // (5xx) may come after the mail was accepted. In both cases the outcome of this mail is not known.
+      // Everything else (4xx) is a definite refusal.
+      const outcome = IDEMPOTENCY_CONFLICTS.has(name) || response.status >= 500 ? 'unknown' : 'refused'
       return { ok: false, error: `resend_http_${response.status}${name ? `_${name}` : ''}`, status: response.status, name, outcome }
     }
     const data = await response.json().catch(() => ({}))
@@ -96,7 +103,7 @@ export async function sendMail(message) {
     if (transport === 'memory') {
       if (memoryFailure === true) return { ok: false, error: 'memory_simulated_failure', outcome: 'refused' }
       if (typeof memoryFailure === 'function') {
-        const result = memoryFailure(message)
+        const result = await memoryFailure(message)
         if (result) return result
       } else if (memoryFailure) {
         return memoryFailure

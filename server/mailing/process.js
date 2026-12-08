@@ -6,9 +6,12 @@
 //    mail. Unique indexes allow only one such row per customer and step, and one per address per day.
 // 2. Send, outside the transaction, with the row id as Resend idempotency key.
 // 3. Record: "verzonden" and the next step, or "mislukt" when the mail service refused it.
-// No answer from the mail service (timeout): the row stays "bezig" and is sent again after 10 minutes with
-// the same idempotency key, so Resend never delivers it twice. After 23 hours the key may have expired:
-// then the row becomes "onbekend" and counts as sent, because a missed reminder is better than a double one.
+// Right before each send the customer is checked again (pause, unsubscribed, stopped, booked, step).
+// No answer from the mail service (timeout, server error): the row stays "bezig" and is sent again by a later
+// run, at least 10 minutes after the claim, with the same idempotency key, so Resend never delivers it
+// twice. Such a row is never released or marked "mislukt" on a refusal that says nothing about the first
+// attempt (401, 403, 429). 23 hours after the claim the key may be about to expire: then the row becomes
+// "onbekend" and counts as sent, because a missed reminder is better than a double one.
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { mailingCustomers, mailingSends, mailingSettings } from '../db/schema.js'
 import { sendMail } from '../mail/mailer.js'
@@ -28,8 +31,8 @@ const UNKNOWN_AFTER_MS = 23 * 60 * 60 * 1000
 const MAX_FAILURE_STREAK = 3
 const HOLDING = ['bezig', 'verzonden', 'onbekend']
 
-// Mail service problems that are not about one customer: stop the run and try again later.
-const SERVICE_PROBLEM = new Set([401, 403, 429, 500, 502, 503, 504])
+// Mail service refusals that are not about one customer (key, domain, rate limit): stop the run.
+const SERVICE_PROBLEM = new Set([401, 403, 429])
 
 export async function sentToday(db, today) {
   const [row] = await db
@@ -67,7 +70,7 @@ async function settleUnknown(tx, send, settings, now) {
 }
 
 // Claims up to BATCH_SIZE mails. Returns { items, stop } where stop explains why nothing more can be sent.
-async function claimBatch(db, { now, skipIds }) {
+async function claimBatch(db, { now, skipIds, retriedIds }) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`)
     const [settings] = await tx.select().from(mailingSettings)
@@ -77,11 +80,13 @@ async function claimBatch(db, { now, skipIds }) {
     const capacity = settings.dailyLimit - (await sentToday(tx, today))
     const items = []
 
-    // Earlier claims without an answer: send again with the same idempotency key, or settle them.
+    // Earlier claims without an answer: send again with the same idempotency key, or settle them. The
+    // claim time is kept, so the 23 hours count from the first attempt. Each row is tried once per run.
+    const notRetried = retriedIds.length ? sql`and ${mailingSends.id} <> all(${sql.param(retriedIds)}::int[])` : sql``
     const stale = await tx
       .select()
       .from(mailingSends)
-      .where(and(eq(mailingSends.status, 'bezig'), sql`${mailingSends.claimedAt} < ${new Date(now.getTime() - RETRY_AFTER_MS)}`))
+      .where(and(eq(mailingSends.status, 'bezig'), sql`${mailingSends.claimedAt} < ${new Date(now.getTime() - RETRY_AFTER_MS)} ${notRetried}`))
       .limit(BATCH_SIZE)
       .for('update', { skipLocked: true })
     for (const send of stale) {
@@ -89,7 +94,7 @@ async function claimBatch(db, { now, skipIds }) {
         await settleUnknown(tx, send, settings, now)
         continue
       }
-      await tx.update(mailingSends).set({ claimedAt: now }).where(eq(mailingSends.id, send.id))
+      retriedIds.push(send.id)
       items.push({ sendId: send.id, retry: true })
     }
     if (capacity <= 0) return { items, stop: items.length ? null : 'dagelijkse_limiet', settings }
@@ -160,7 +165,8 @@ async function claimBatch(db, { now, skipIds }) {
           buttonText: rendered.buttonText,
           link,
           status: 'bezig',
-          plannedFor: customer.volgende_verzending_op,
+          // Raw query rows carry timestamps as text.
+          plannedFor: customer.volgende_verzending_op ? new Date(customer.volgende_verzending_op) : null,
           claimedAt: now,
           day: today,
           emailHash: customer.email_hash,
@@ -178,18 +184,52 @@ async function claimBatch(db, { now, skipIds }) {
   })
 }
 
+// The state of the customer right before sending. Returns null when the mail may go, or the reason it may not.
+async function recheck(db, send) {
+  const { rows } = await db.execute(sql`
+    select s.gepauzeerd, k.gestopt_reden, k.volgende_stap,
+      exists (select 1 from mailing_afmeldingen a where a.email_hash = k.email_hash) as afgemeld,
+      (${bookedByPlate('k')} or ${bookedByEmail('k')}) as ingepland
+    from mailing_klanten k cross join mailing_instellingen s
+    where k.id = ${send.klant_id} and s.id = 1`)
+  const state = rows[0]
+  if (!state) return 'verwijderd'
+  if (state.gepauzeerd) return 'gepauzeerd'
+  if (state.afgemeld) return 'afgemeld'
+  if (state.gestopt_reden) return 'gestopt'
+  if (state.ingepland) return 'ingepland'
+  if (state.volgende_stap !== send.stap) return 'stap_gewijzigd'
+  return null
+}
+
 // Sends one claimed mail and records the outcome. Never throws.
-async function deliver(db, sendId, { now, settings }) {
+// item: { sendId, retry }. retry: an earlier attempt got no answer, so the mail may already have been delivered.
+async function deliver(db, item, { now, settings }) {
+  const { sendId, retry } = item
   try {
     const { rows } = await db.execute(sql`
-      select v.*, k.email, k.email_hash as klant_email_hash, d.naam as dealer_naam
+      select v.*, k.email, d.naam as dealer_naam
       from mailing_verzendingen v join mailing_klanten k on k.id = v.klant_id join dealers d on d.id = k.dealer_id
       where v.id = ${sendId}`)
     const send = rows[0]
     if (!send || send.status !== 'bezig') return { kind: 'skipped' }
+
+    const reason = await recheck(db, send)
+    if (reason === 'gepauzeerd') return { kind: 'paused' }
+    if (reason) {
+      // A fresh claim is simply withdrawn. A retry may have been delivered before: it is closed as
+      // "onbekend" (counts as sent) instead of being sent again.
+      if (retry) {
+        await db.update(mailingSends).set({ status: 'onbekend', error: `niet_herhaald_${reason}` }).where(and(eq(mailingSends.id, sendId), eq(mailingSends.status, 'bezig')))
+      } else {
+        await db.delete(mailingSends).where(and(eq(mailingSends.id, sendId), eq(mailingSends.status, 'bezig')))
+      }
+      return { kind: 'skipped', reason, customerId: send.klant_id }
+    }
+
     const target = mailingTarget(send.email)
     if (!target) {
-      await db.delete(mailingSends).where(and(eq(mailingSends.id, sendId), eq(mailingSends.status, 'bezig')))
+      if (!retry) await db.delete(mailingSends).where(and(eq(mailingSends.id, sendId), eq(mailingSends.status, 'bezig')))
       return { kind: 'service', error: 'admin_email_not_set' }
     }
     const mail = buildMailingMail(
@@ -220,12 +260,17 @@ async function deliver(db, sendId, { now, settings }) {
       return { kind: 'sent', step: send.stap, redirected: target.redirected }
     }
     if (result.outcome === 'unknown') {
-      // Left as "bezig": a later run sends it again with the same idempotency key.
+      // Left as "bezig": a later run sends it again with the same idempotency key. A server error also
+      // stops this run.
       logInfo('mailing_unknown', { sendId, error: result.error })
-      return { kind: 'unknown', error: result.error }
+      return { kind: 'unknown', error: result.error, stopRun: result.status >= 500, customerId: send.klant_id }
+    }
+    if (SERVICE_PROBLEM.has(result.status) || result.error === 'resend_no_api_key') {
+      // Says nothing about an earlier attempt of a retry: that row stays "bezig".
+      if (!retry) await db.update(mailingSends).set({ status: 'mislukt', error: result.error }).where(eq(mailingSends.id, sendId))
+      return { kind: 'service', error: result.error }
     }
     await db.update(mailingSends).set({ status: 'mislukt', error: result.error }).where(eq(mailingSends.id, sendId))
-    if (SERVICE_PROBLEM.has(result.status) || result.error === 'resend_no_api_key') return { kind: 'service', error: result.error }
     // 422: Resend refused this message (in practice the recipient address). Customer stops.
     if (result.status === 422) {
       await db
@@ -234,15 +279,17 @@ async function deliver(db, sendId, { now, settings }) {
         .where(eq(mailingCustomers.id, send.klant_id))
       return { kind: 'permanent', error: result.error, customerId: send.klant_id, step: send.stap }
     }
-    return { kind: 'failed', error: result.error }
+    return { kind: 'failed', error: result.error, customerId: send.klant_id }
   } catch (error) {
     logError('mailing_deliver', error)
     return { kind: 'failed', error: 'exception' }
   }
 }
 
-// Claimed but never attempted (the run stopped): release, so the next run picks them up again.
-async function release(db, sendIds) {
+// Fresh claims that were never attempted (the run stopped): release, so the next run picks them up again.
+// Retries stay "bezig": their earlier attempt may have been delivered.
+async function release(db, items) {
+  const sendIds = items.filter((item) => !item.retry).map((item) => item.sendId)
   if (sendIds.length === 0) return
   await db.delete(mailingSends).where(and(inArray(mailingSends.id, sendIds), eq(mailingSends.status, 'bezig')))
 }
@@ -269,13 +316,14 @@ export async function processDueMailings(db, { now = new Date(), budgetMs = 2000
   if (trigger === 'cron' && settings.weekdaysOnly && isWeekend(todayInAmsterdam(now))) return { ...summary, stopped: 'weekend' }
 
   const skipIds = []
+  const retriedIds = []
   let streak = []
   outer: for (;;) {
     if (Date.now() - started > budgetMs) {
       summary.stopped = 'tijd'
       break
     }
-    const batch = await claimBatch(db, { now, skipIds })
+    const batch = await claimBatch(db, { now, skipIds, retriedIds })
     for (const item of batch.skipped ?? []) {
       skipIds.push(item.id)
       if (item.reason !== 'stap_uit') summary.skipped[item.reason] = (summary.skipped[item.reason] ?? 0) + 1
@@ -288,27 +336,38 @@ export async function processDueMailings(db, { now = new Date(), budgetMs = 2000
       if ((batch.skipped ?? []).length > 0) continue
       break
     }
-    const queue = batch.items.map((item) => item.sendId)
+    const queue = [...batch.items]
     while (queue.length) {
       if (Date.now() - started > budgetMs) {
         await release(db, queue)
         summary.stopped = 'tijd'
         break outer
       }
-      const sendId = queue.shift()
-      const result = await deliver(db, sendId, { now, settings: batch.settings ?? settings })
+      const item = queue.shift()
+      const result = await deliver(db, item, { now, settings: batch.settings ?? settings })
       if (result.kind === 'sent') {
         summary.sent++
         if (result.redirected) summary.redirected++
         streak = []
         continue
       }
-      if (result.kind === 'skipped') continue
+      if (result.kind === 'paused') {
+        await release(db, [item, ...queue])
+        summary.stopped = 'gepauzeerd'
+        break outer
+      }
+      if (result.kind === 'skipped') {
+        if (result.reason) summary.skipped[result.reason] = (summary.skipped[result.reason] ?? 0) + 1
+        if (result.customerId) skipIds.push(result.customerId)
+        continue
+      }
       if (result.kind === 'unknown') summary.unknown++
       else if (result.kind === 'permanent') summary.unusable++
       else summary.failed++
+      // A failed customer waits for the next run, so one customer can never use up this run.
+      if (result.customerId) skipIds.push(result.customerId)
       streak.push(result)
-      if (result.kind === 'service' || streak.length >= MAX_FAILURE_STREAK) {
+      if (result.kind === 'service' || result.stopRun || streak.length >= MAX_FAILURE_STREAK) {
         if (streak.length >= MAX_FAILURE_STREAK) await undoStreak(db, streak, now)
         await release(db, queue)
         summary.stopped = 'mailservice'

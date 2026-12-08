@@ -40,6 +40,11 @@ const SKIP_TEXTS = {
   dealerlink: 'klantlink van de dealer ontbreekt',
   adres_vandaag: 'dit adres kreeg vandaag al een mail',
   al_geclaimd: 'al in behandeling',
+  afgemeld: 'net afgemeld',
+  gestopt: 'net gestopt',
+  ingepland: 'heeft net een afspraak ingepland',
+  stap_gewijzigd: 'planning net gewijzigd',
+  verwijderd: 'net verwijderd',
 }
 
 // One sentence about a processing run.

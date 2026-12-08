@@ -22,4 +22,49 @@ Opzet:
 
 ## Gemaakte keuzes
 
-(wordt per fase aangevuld)
+### Datamodel (fase 1)
+
+- Migratie `0004_mailing.sql` maakt alleen nieuwe tabellen, indexen en koppelingen aan. Bestaande tabellen blijven ongewijzigd.
+- De drie Standaard templates en de instellingen worden automatisch aangemaakt bij het eerste gebruik (`ensureMailingDefaults`). Op `neondb` hoeft daarom geen seed te draaien, en er komen geen testklanten in.
+- De afsluiting ("Met vriendelijke groet, Evolve Mobility, info@evolvemobility.nl") en de voettekst met de afmeldlink staan vast in de code (`shared/config.js`) en zijn niet per template aan te passen.
+- **E-mailhash:** HMAC-SHA256 van het adres (kleine letters, zonder spaties) met een geheime pepper. De pepper is afgeleid van `ACCESS_CODE_KEY`. Die moet al gelijk zijn in alle omgevingen die de database delen (vanwege de dealercodes), dus de hash is overal dezelfde.
+- **Afmeldtoken:** de e-mailhash plus een HMAC met een sleutel afgeleid van `SESSION_SECRET`. Het token hoort bij het adres, niet bij de klantregel, dus de link blijft werken nadat een klant is opgeruimd.
+- Na een afmelding blijft de klantregel staan met status Afgemeld. In `mailing_afmeldingen` staat alleen de hash, met bron en datum. Opruimen verwijdert de klantregel, de hash blijft, zodat een nieuwe import van hetzelfde adres wordt tegengehouden.
+
+### Klanten, RDW en import (fase 2)
+
+- De status wordt niet opgeslagen maar elke keer afgeleid in SQL. Een afmelding gaat altijd voor, daarna een lopende boeking. "Ingepland" wordt dus nooit vastgelegd: wordt de boeking geannuleerd of afgewezen, dan loopt de reeks gewoon verder.
+- Dubbel is dezelfde dealer met hetzelfde kenteken. Hetzelfde e-mailadres bij een ander kenteken mag, met een waarschuwing.
+- RDW: de bestaande koppeling, met een korte time-out. Niet elektrisch of onbekend geeft een waarschuwing, geen blokkade. Is de RDW niet bereikbaar, dan gaat alles gewoon door.
+- Het RDW merk wordt via een uitbreidbare lijst (`shared/brandAliases.js`, bijvoorbeeld VW naar Volkswagen) aan onze merken gekoppeld. Bij een import met een ander merk dan de RDW kiest Oscar per regel.
+- Import: plakken uit Excel of CSV (tab, puntkomma of komma), met of zonder kopregel, maximaal 1000 regels per keer. De RDW wordt in groepjes van 10 opgehaald. Importeren verstuurt nooit iets.
+- Naamsplitsing: "de Vries, Jan", tussenvoegsels, hoofdletters ("JANSEN, Piet" wordt Piet Jansen) en initialen. Met alleen initialen blijft de voornaam leeg en wordt de aanhef "Beste klant". Typt Oscar een voornaam in, dan verdwijnen de initialen uit de achternaam.
+
+### Templates (fase 3)
+
+- Een merk zonder eigen tekst gebruikt de Standaard tekst. Terugzetten naar Standaard verwijdert de eigen tekst.
+- Een onbekende variabele of een kapotte accolade kan niet worden opgeslagen. Tekst tussen vierkante haken kan wel worden opgeslagen, maar blokkeert het verzenden. Daarom staat de geldigheidszin in de standaardteksten tussen haken.
+- Een testmail naar uzelf kan altijd, ook met haken, en gaat altijd naar het beheeradres met [TEST] in het onderwerp.
+- Het voorbeeld in het dashboard gebruikt dezelfde code als de echte mail (`shared/mailingTemplate.js`), met de gegevens van de eerste klant van dat merk of anders voorbeeldgegevens.
+
+### Verzendlogica en cron (fase 4)
+
+- **Alleen productie mailt klanten.** Overal waar `VERCEL_ENV` niet `production` is, gaat een mailingmail naar `ADMIN_EMAIL` met [TEST] in het onderwerp (of naar een bestand).
+- **Een preview verwerkt nooit.** Preview en live delen de database. Zou een preview de wachtrij verwerken, dan zouden echte klanten als "verstuurd" worden gemarkeerd terwijl de mail naar het beheeradres ging. Op een preview kunt u wel klanten beheren en testmails naar uzelf sturen.
+- **Uitnodigingen gaan direct.** Na Verzenden worden ze meteen verwerkt, tot het maximum per dag. Wat overblijft gaat mee met de volgende ronde. Herinneringen gaan via de dagelijkse cron of via Nu verwerken.
+- **Nooit dubbel.** Claimen gebeurt in een transactie met een advisory lock en `FOR UPDATE SKIP LOCKED`. Unieke indexen staan maar één verzending per klant per stap toe, en één per adres per dag. Elke verzending heeft een vaste idempotency key (`mailing-<id>`) voor Resend. Getest met tien gelijktijdige rondes.
+- **Geen antwoord van Resend** (time-out, netwerkfout of 5xx): de verzending blijft "bezig" en wordt na minstens 10 minuten opnieuw geprobeerd met dezelfde sleutel, dus zonder tweede mail. Na 23 uur (de sleutel is 24 uur geldig) wordt hij "onbekend" en telt als verstuurd. Een gemiste herinnering is beter dan een dubbele.
+- **Weigering van Resend:**
+  - 422 betekent dat het adres niet bruikbaar is: de klant krijgt "E-mail onbruikbaar".
+  - 401, 403 en 429 wijzen op de sleutel, het domein of de limiet: de ronde stopt en de rest wacht op de volgende ronde.
+  - Drie weigeringen op rij stoppen de ronde ook. De "onbruikbaar" markeringen uit die reeks worden dan teruggedraaid, omdat de oorzaak waarschijnlijk niet bij de adressen ligt.
+  - Een mislukte klant wordt pas in de volgende ronde opnieuw geprobeerd, zodat één klant nooit een hele ronde kan opmaken.
+- **Hercontrole vlak voor elke mail:** pauze, afgemeld, gestopt, ingepland en of de stap nog klopt. Bij pauze stopt de ronde direct. Of de template bruikbaar is en of de stap aan staat, wordt bij het claimen gecontroleerd, een paar seconden eerder, en de tekst wordt op dat moment vastgelegd.
+- **Volgorde:** eerst uitnodigingen, dan herinneringen. Per ronde gaan maximaal 10 mails tegelijk, met een tijdsbudget: 45 seconden voor de cron en 20 voor de knoppen. Vercel geeft de functie 60 seconden.
+- **Planning:** een herinnering is de Nederlandse datum van de vorige mail plus het aantal dagen, op de verzendtijd (standaard 10:00). Met "Alleen op werkdagen" schuift een herinnering uit het weekend naar maandag, en de cron slaat zaterdag en zondag over.
+- **Gewijzigde instellingen** gelden voor herinneringen die nog niet zijn verstuurd: die worden opnieuw gepland vanaf de laatst verstuurde mail. Uitnodigingen in de wachtrij en afgelopen reeksen veranderen niet.
+- **Cron:** `vercel.json` plant `/api/mailing/cron` dagelijks om `0 9 * * *` (UTC). Dat is 10:00 in de winter en 11:00 in de zomer, dus altijd op of na de verzendtijd van 10:00. Hobby draait een cron hoogstens een keer per dag, ergens binnen dat uur. Zonder geldige `CRON_SECRET` weigert de route met 401.
+- **Vaker laten draaien:** met een Vercel Pro abonnement kan het schema in `vercel.json` bijvoorbeeld `0 8-16 * * 1-5` worden (elk uur op werkdagen). Meer is niet nodig: de logica is veilig bij elke frequentie. Zonder Pro kan een externe dienst (zoals cron-job.org) `/api/mailing/cron` aanroepen met de header `Authorization: Bearer <CRON_SECRET>`. Tot die tijd kan Oscar ook op Nu verwerken klikken.
+- **Geen tracking:** geen open- of kliktracking en geen verkorte links. De knop gaat direct naar `/datuminplannen/<code>`.
+- **Afzender:** `Evolve Mobility <training@mail.evolvemobility.nl>`, antwoorden naar `info@evolvemobility.nl`. Beide staan op één plek: `shared/config.js`.
+- **Testklok:** `createApp` weigert een ingespoten klok of extra routes als `VERCEL_ENV=production`. De klok bestaat alleen in de lokale testserver (`node scripts/dev-api.mjs --test`).

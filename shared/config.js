@@ -53,8 +53,11 @@ export const DEFAULT_CLEANUP_MONTHS = 6
 export const MAIL_FROM = 'Evolve Mobility <afspraken@mail.evolvemobility.nl>'
 export const MAIL_REPLY_TO = 'info@evolvemobility.nl'
 export const CONTACT_EMAIL = 'info@evolvemobility.nl'
-// Logo used in e-mails. It must be reachable from the public internet, so it points to the live site.
-export const MAIL_LOGO_URL = 'https://www.evolvemobility.nl/mail-logo.png'
+// Logo used in e-mails. It must be reachable from the public internet, so it points to the logo file the
+// live site already serves (white on transparent). Vite names it after its content, so the name stays the
+// same as long as src/assets/evolve-mobility-logo.png is unchanged. After a new logo: build, look up the
+// new name in dist/assets and update it here.
+export const MAIL_LOGO_URL = 'https://www.evolvemobility.nl/assets/evolve-mobility-logo-BWZL1Ywx.png'
 
 export const MAIL_TYPES = Object.freeze({
   CUSTOMER_CONFIRMATION: 'bevestiging_klant',

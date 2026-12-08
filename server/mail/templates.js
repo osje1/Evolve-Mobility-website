@@ -6,15 +6,17 @@ import { formatSlot } from '../../shared/slots.js'
 import { formatLicensePlate, formatMobile } from '../../shared/validation.js'
 import { FUEL_LABELS, vehicleDisplay } from '../../shared/vehicle.js'
 
+// Dark theme in the house style: black page, dark card, white headings, orange accents (site colours).
 const COLORS = {
-  page: '#F5F6F7',
-  card: '#FFFFFF',
-  border: '#E7E9EC',
-  text: '#1C1F25',
-  heading: '#0A0B0E',
-  muted: '#4B515C',
-  accent: '#B53D0F',
-  panel: '#F5F6F7',
+  page: '#0A0B0E',
+  card: '#121419',
+  border: '#282C34',
+  text: '#E7E9EC',
+  heading: '#FFFFFF',
+  muted: '#9AA1AB',
+  link: '#FF7D33',
+  button: '#F2611A',
+  panel: '#1C1F25',
 }
 const FONT = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 const HEADING_FONT = "'Space Grotesk', Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -41,12 +43,13 @@ function heading(text) {
 }
 
 function link(href, label = href) {
-  return `<a href="${escapeHtml(href)}" style="color:${COLORS.accent};font-weight:600;text-decoration:underline;">${escapeHtml(label)}</a>`
+  return `<a href="${escapeHtml(href)}" style="color:${COLORS.link};font-weight:600;text-decoration:underline;">${escapeHtml(label)}</a>`
 }
 
+// White text on the site's orange: 18px bold counts as large text, which keeps the contrast sufficient.
 function button(href, label) {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td style="border-radius:999px;background:${COLORS.accent};">
-<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr><td bgcolor="${COLORS.button}" style="border-radius:999px;background:${COLORS.button};">
+<a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 30px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a>
 </td></tr></table>`
 }
 
@@ -60,7 +63,7 @@ function detailsTable(rows) {
 </tr>`,
     )
     .join('')
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;background:${COLORS.panel};border-radius:16px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.panel}" style="margin:0 0 24px;background:${COLORS.panel};border:1px solid ${COLORS.border};border-radius:16px;">
 <tr><td style="padding:16px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table></td></tr></table>`
 }
 
@@ -70,18 +73,25 @@ function layout({ title, preheader, content }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<meta name="format-detection" content="telephone=no, address=no, date=no, email=no">
 <title>${escapeHtml(title)}</title>
+<style>
+:root { color-scheme: dark; supported-color-schemes: dark; }
+/* Phones turn addresses and dates into blue links, which are hard to read on dark: keep the text colour. */
+a[x-apple-data-detectors], u + #body a { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+</style>
 </head>
-<body style="margin:0;padding:0;background:${COLORS.page};">
+<body id="body" bgcolor="${COLORS.page}" style="margin:0;padding:0;background:${COLORS.page};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLORS.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.page}" style="background:${COLORS.page};">
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
-<tr><td style="background:#000000;border-radius:20px 20px 0 0;padding:22px 28px;">
+<tr><td bgcolor="#000000" style="background:#000000;border:1px solid ${COLORS.border};border-bottom:0;border-radius:20px 20px 0 0;padding:24px 28px;">
 <img src="${escapeHtml(process.env.MAIL_LOGO_URL ?? MAIL_LOGO_URL)}" width="164" height="24" alt="Evolve Mobility" style="display:block;border:0;height:24px;width:164px;color:#FFFFFF;font-family:${HEADING_FONT};font-size:18px;font-weight:600;">
 </td></tr>
-<tr><td style="background:${COLORS.card};border:1px solid ${COLORS.border};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px;">
+<tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.border};border-top:0;border-radius:0 0 20px 20px;padding:32px 28px;">
 ${content}
 </td></tr>
 <tr><td style="padding:20px 28px;font-family:${FONT};font-size:13px;line-height:1.5;color:${COLORS.muted};text-align:center;">

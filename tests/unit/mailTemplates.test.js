@@ -102,4 +102,14 @@ describe('mail templates', () => {
       expect(mail.text).not.toMatch(/\b(je|jij|jouw)\b/i)
     }
   })
+
+  it('use the dark theme and the logo file the live site serves', () => {
+    for (const mail of all) {
+      expect(mail.html).toContain('src="https://www.evolvemobility.nl/assets/evolve-mobility-logo-')
+      expect(mail.html).toContain('bgcolor="#0A0B0E"')
+      expect(mail.html).toContain('<meta name="color-scheme" content="dark">')
+      expect(mail.html).toContain('format-detection')
+    }
+    expect(all[6].html).toContain('background:#F2611A')
+  })
 })

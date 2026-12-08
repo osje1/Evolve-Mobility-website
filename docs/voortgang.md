@@ -107,6 +107,19 @@ Niet zelf kunnen testen:
 - **Of de testmails goed aankomen** in info@evolvemobility.nl (Resend accepteerde ze).
 - Safari en Firefox: de end to end tests draaien in Chromium.
 
+## Aanpassingen na de eerste rondgang (8 december 2026)
+
+Op verzoek van Oscar:
+- **Agenda** in plaats van Beschikbaarheid en Overzicht: maandagenda, dag aanklikken, dan merk, dealer en vestiging kiezen; afspraken van de dag in hetzelfde paneel; op de telefoon een stip per dag en een lijst eronder.
+- **Merkkeuze als zoekbare lijst** met 103 automerken (van Abarth tot Zeekr), ook in de agenda als filter.
+- **Dealer toevoegen** met alleen naam, merken en een of meer vestigingen; contactpersoon, e-mail en notities zijn uit het scherm.
+- **Adres automatisch** vanuit postcode en huisnummer (PDOK).
+- **Voorbeelddata verwijderd** uit `neondb`: Broekhuis, Gomes, hun vestigingen en de merken Ford en Mercedes. Daarna de 103 merken toegevoegd. Gecontroleerd dat er geen boekingen of dagen aan hingen.
+
+Getest: `npm test` met 67 unit, 70 API en 43 end to end tests groen. Nieuw: zoeken in de merkenlijst, straat en huisnummer splitsen, de adresroute (gevonden, niet gevonden, ongeldige invoer, dienst onbereikbaar, zonder sessie), merken per dealer in de agenda, een dealer met meerdere vestigingen, het merkfilter in de agenda met een dealer die twee merken voert, de afspraken in het dagpaneel, een nieuwe dealer met een nieuw merk en twee vestigingen die direct via zijn link geboekt kan worden, en doorverwijzing van de oude adressen. Screenshots bekeken op 375, 768 en 1440 pixels. De echte PDOK een keer handmatig geprobeerd (1071XX 1 gaf Museumstraat, Amsterdam).
+
+Opgemerkt: een keer duurde het ophalen van de dealers in een testrun langer dan een minuut (de wisselende verbinding met Neon van eerder). Bij de herhaling ging het goed.
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel
@@ -135,8 +148,8 @@ In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp. Contro
 Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1.vercel.app (of de nieuwste via Vercel, Deployments). Eerst punt 1 doen en opnieuw laten bouwen.
 
 1. Open `/beheer`, vraag een inloglink aan met info@evolvemobility.nl, open de link uit de mail en klik "Inloggen". Je ziet "Te controleren".
-2. Ga naar Dealers en merken. Pas bij Broekhuis en Gomes naam, adres en aanwijzingen van de vestiging aan naar de echte gegevens. Kopieer de klantlink van een dealer.
-3. Ga naar Beschikbaarheid, kies een datum minstens twee dagen vooruit, kies de vestiging en sla op.
+2. Ga naar Dealers en merken, klik "Nieuwe dealer toevoegen". Vul de naam in, kies de merken, vul per vestiging naam, postcode en huisnummer in (straat en plaats komen vanzelf). Kopieer de klantlink.
+3. Ga naar Agenda, klik een dag minstens twee dagen vooruit, kies merk, dealer en vestiging en sla op.
 4. Open de klantlink in een privevenster op je telefoon. Controleer: naam van de dealer bovenaan, de datum met plaats, de vrije tijden, het adres. Boek met je eigen e-mailadres en je eigen mobiele nummer.
 5. Probeer bij het mobiele nummer eerst een vast nummer (bijvoorbeeld 020 1234567): je moet de melding "Dit lijkt geen mobiel nummer..." zien.
 6. Controleer de bevestigingsmail (met agendabijlage: zet hem in je agenda en kijk of de tijd klopt) en de melding in info@evolvemobility.nl. Klik in de melding op "Bekijk in het dashboard".
@@ -150,7 +163,7 @@ Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1
 
 1. Vercel upgraden naar Pro voordat de eerste klant een link krijgt (Hobby is voor niet-commercieel gebruik).
 2. De omgevingsvariabelen voor Production controleren (punt 1).
-3. Placeholder adressen van de vestigingen vervangen (punt 3.2) en de privacytekst op `/privacyverklaring` afmaken. Die staat nu op noindex met een melding dat het een voorlopige tekst is.
+3. De echte dealers en vestigingen aanmaken (punt 3.2) en de privacytekst op `/privacyverklaring` afmaken. Die staat nu op noindex met een melding dat het een voorlopige tekst is.
 4. Verwerkersafspraak met de dealers regelen: je verwerkt persoonsgegevens van hun klanten en wisselt kentekens en namen met hen uit.
 5. Zelf een echte testboeking doen op de preview en weer afwijzen (testlijst).
 6. Merge naar `main` (doe jij). Daarna staat `/mail-logo.png` live voor de mails.

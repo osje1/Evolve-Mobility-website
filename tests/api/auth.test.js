@@ -170,6 +170,7 @@ describe('protection of dashboard routes', () => {
       ['POST', '/api/beheer/merken'],
       ['PATCH', '/api/beheer/merken/1'],
       ['GET', '/api/beheer/opruimen?maanden=6'],
+      ['GET', '/api/beheer/adres?postcode=1071XX&huisnummer=1'],
       ['POST', '/api/beheer/opruimen'],
       ['GET', '/api/beheer/bestaat-niet'],
       ['GET', '/api/beheer'],

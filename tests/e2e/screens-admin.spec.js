@@ -1,6 +1,7 @@
 // Dashboard screenshots for visual review. Only runs with SCREENSHOTS=1.
 import { test, expect, futureDate, loginAsAdmin } from './fixtures.js'
-import { createBrand, createDealer, createDay, insertBooking } from '../helpers/fixtures.js'
+import { createBrand, createDealer, createDay, createLocation, insertBooking } from '../helpers/fixtures.js'
+import { formatDateLong } from '../../shared/time.js'
 
 test.skip(!process.env.SCREENSHOTS, 'Screenshots only on request')
 
@@ -23,8 +24,7 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
   await loginAsAdmin(page)
   const pages = {
     controleren: ['/beheer', 'Te controleren'],
-    overzicht: ['/beheer/overzicht', 'Overzicht'],
-    beschikbaarheid: ['/beheer/beschikbaarheid', 'Beschikbaarheid'],
+    agenda: ['/beheer/agenda', 'Agenda'],
     boekingen: ['/beheer/boekingen', 'Boekingen'],
     detail: [`/beheer/boekingen/${first.id}`, 'AB-123-C'],
     dagplanning: [`/beheer/dagplanning/${dates[1]}`, /Dagplanning/],
@@ -41,5 +41,29 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
       expect.soft(overflow, `horizontal overflow on ${name} at ${width}`).toBeLessThanOrEqual(0)
       await page.screenshot({ path: `screenshots/beheer-${name}-${width}.png`, fullPage: true })
     }
+  }
+
+  // Open states: a day in the agenda, and the new dealer form with the brand list open.
+  await createLocation(db, b.dealer.id, { name: 'Gomes Almere', street: 'Stadhuisplein 1', postalCode: '1315 RA', city: 'Almere' })
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/beheer/agenda')
+    await page.getByRole('button', { name: new RegExp(`^${formatDateLong(dates[1])},`) }).click()
+    await expect(page.getByRole('region', { name: 'Afspraken deze dag' })).toContainText('Anna Bakker')
+    await page.screenshot({ path: `screenshots/beheer-agenda-dag-${width}.png`, fullPage: true })
+    await page.getByRole('button', { name: new RegExp(`^${formatDateLong(dates[2])},`) }).click()
+    await page.screenshot({ path: `screenshots/beheer-agenda-keuze-${width}.png`, fullPage: true })
+
+    await page.goto('/beheer/dealers')
+    await page.getByRole('button', { name: 'Nieuwe dealer toevoegen' }).click()
+    const form = page.getByRole('form', { name: 'Nieuwe dealer' })
+    await form.getByLabel('Naam van de dealer').fill('Autohuis Voorbeeld')
+    await form.getByRole('group', { name: 'Vestiging 1' }).getByLabel('Postcode').fill('1071XX')
+    await form.getByRole('group', { name: 'Vestiging 1' }).getByLabel('Huisnummer').fill('1')
+    await expect(form.getByText('Gevonden: Museumstraat 1, Amsterdam')).toBeVisible()
+    await form.getByRole('combobox', { name: 'Merken' }).fill('f')
+    await page.screenshot({ path: `screenshots/beheer-dealer-nieuw-${width}.png`, fullPage: true })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect.soft(overflow, `horizontal overflow on new dealer form at ${width}`).toBeLessThanOrEqual(0)
   }
 })

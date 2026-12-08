@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm'
 import { testDb, truncateAll } from '../helpers/db.js'
 import { schema } from '../../server/db/client.js'
 import { seed } from '../../server/seed.js'
+import { CAR_BRANDS } from '../../server/data/carBrands.js'
+import { createDealer } from '../helpers/fixtures.js'
 import { decryptAccessCode, hashAccessCode, isWellFormedAccessCode } from '../../server/lib/accessCode.js'
 import { pgErrorCode, UNIQUE_VIOLATION, CHECK_VIOLATION } from '../../server/db/errors.js'
 
@@ -40,39 +42,49 @@ async function expectPgError(promise, code) {
 }
 
 describe('seed', () => {
-  it('creates Ford/Broekhuis and Mercedes/Gomes with a location each, and is idempotent', async () => {
+  it('adds the full list of car brands, only once, and never dealers or bookings', async () => {
     const first = await seed(db)
-    expect(first).toHaveLength(4)
-    const second = await seed(db)
-    expect(second).toEqual([])
-
-    const allDealers = await db.select().from(dealers).orderBy(dealers.id)
-    expect(allDealers.map((d) => d.name)).toEqual(['Broekhuis', 'Gomes'])
-    const links = await db
-      .select({ dealer: dealers.name, brand: brands.name })
-      .from(dealerBrands)
-      .innerJoin(dealers, eq(dealers.id, dealerBrands.dealerId))
-      .innerJoin(brands, eq(brands.id, dealerBrands.brandId))
-      .orderBy(dealers.id)
-    expect(links).toEqual([
-      { dealer: 'Broekhuis', brand: 'Ford' },
-      { dealer: 'Gomes', brand: 'Mercedes' },
-    ])
-    expect(await db.select().from(locations)).toHaveLength(2)
+    expect(first).toHaveLength(CAR_BRANDS.length)
+    expect(await seed(db)).toEqual([])
+    const names = (await db.select().from(brands)).map((brand) => brand.name)
+    expect(names).toHaveLength(CAR_BRANDS.length)
+    for (const name of ['Ford', 'Mercedes-Benz', 'Ferrari', 'Škoda', 'Lynk & Co']) expect(names).toContain(name)
+    expect(await db.select().from(dealers)).toHaveLength(0)
+    expect(await db.select().from(locations)).toHaveLength(0)
     expect(await db.select().from(bookings)).toHaveLength(0)
+  })
 
-    for (const dealer of allDealers) {
-      const code = decryptAccessCode(dealer.accessCodeEncrypted)
+  it('keeps existing and custom brands and only adds what is missing', async () => {
+    await db.insert(brands).values([{ name: 'FORD', active: false }, { name: 'Eigen merk' }])
+    const added = await seed(db)
+    expect(added).toHaveLength(CAR_BRANDS.length - 1)
+    const rows = await db.select().from(brands)
+    expect(rows.filter((brand) => brand.name.toLowerCase() === 'ford')).toEqual([expect.objectContaining({ name: 'FORD', active: false })])
+    expect(rows.map((brand) => brand.name)).toContain('Eigen merk')
+  })
+})
+
+describe('access codes of dealers', () => {
+  it('are stored as a hash for lookups and encrypted for the dashboard', async () => {
+    const first = await createDealer(db, { name: 'Een' })
+    const second = await createDealer(db, { name: 'Twee' })
+    for (const { dealer, code } of [first, second]) {
       expect(isWellFormedAccessCode(code)).toBe(true)
-      expect(code.length).toBeGreaterThanOrEqual(20)
+      expect(decryptAccessCode(dealer.accessCodeEncrypted)).toBe(code)
       expect(hashAccessCode(code)).toBe(dealer.accessCodeHash)
+      expect(dealer.accessCodeEncrypted).not.toContain(code)
     }
-    expect(allDealers[0].accessCodeHash).not.toBe(allDealers[1].accessCodeHash)
+    expect(first.dealer.accessCodeHash).not.toBe(second.dealer.accessCodeHash)
   })
 })
 
 describe('constraints', () => {
-  beforeEach(() => seed(db))
+  // Dealer 1 with location 1 and dealer 2 with location 2 (ids restart after every truncate).
+  beforeEach(async () => {
+    await seed(db)
+    await createDealer(db, { name: 'Een' })
+    await createDealer(db, { name: 'Twee' })
+  })
 
   it('allows only one holding booking per date and start time', async () => {
     await db.insert(bookings).values(bookingRow())

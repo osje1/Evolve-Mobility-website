@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import { desc, eq } from 'drizzle-orm'
 import { testDb, truncateAll } from '../helpers/db.js'
@@ -431,5 +431,100 @@ describe('cleanup of personal data', () => {
     // Anonymised bookings can no longer receive mails, and still show up in the list.
     expect((await admin('POST', `/api/beheer/boekingen/${old.id}/mail-opnieuw`, { type: 'melding_beheer' })).status).toBe(409)
     expect((await admin('GET', `/api/beheer/boekingen/${old.id}`)).data.anonymizedAt).not.toBeNull()
+  })
+})
+
+describe('agenda data and dealers with several locations', () => {
+  it('sends the brands of each dealer with the month, for the brand filter in the agenda', async () => {
+    const skoda = await createBrand(db, 'Škoda')
+    await admin('PATCH', `/api/beheer/dealers/${a.dealer.id}`, { naam: 'Broekhuis', merkIds: [ford.id, skoda.id] })
+    const month = await admin('GET', '/api/beheer/beschikbaarheid?maand=2027-02')
+    const broekhuis = month.data.dealers.find((dealer) => dealer.name === 'Broekhuis')
+    expect(broekhuis.brands.map((brand) => brand.name)).toEqual(['Ford', 'Škoda'])
+    expect(broekhuis.locations[0]).toMatchObject({ city: 'Aalsmeer', street: 'Stationsweg 10', postalCode: '1431 AA' })
+    expect(month.data.dealers.find((dealer) => dealer.name === 'Gomes').brands.map((brand) => brand.name)).toEqual(['Mercedes'])
+  })
+
+  it('creates a dealer with several locations at once', async () => {
+    const response = await admin('POST', '/api/beheer/dealers', {
+      naam: 'Gomes Groep',
+      merkIds: [mercedes.id],
+      vestigingen: [
+        { naam: 'Gomes Almere', straat: 'Stadhuisplein 1', postcode: '1315ra', plaats: 'Almere' },
+        { naam: 'Gomes Amsterdam', straat: 'Museumstraat 1', postcode: '1071 XX', plaats: 'Amsterdam', aanwijzingen: 'Ingang aan de achterkant' },
+      ],
+    })
+    expect(response.status).toBe(201)
+    expect(response.data.locations.map((location) => [location.name, location.postalCode])).toEqual([
+      ['Gomes Almere', '1315 RA'],
+      ['Gomes Amsterdam', '1071 XX'],
+    ])
+    expect(response.data.link).toMatch(/\/datuminplannen\/[A-Za-z0-9_-]{24}$/)
+  })
+
+  it('creates nothing when one of the locations is invalid', async () => {
+    const before = (await admin('GET', '/api/beheer/dealers')).data.dealers.length
+    const response = await admin('POST', '/api/beheer/dealers', {
+      naam: 'Half',
+      vestigingen: [
+        { naam: 'Goed', straat: 'Weg 1', postcode: '1000 AA', plaats: 'Amsterdam' },
+        { naam: 'Fout', straat: 'Weg 2', postcode: '12', plaats: 'Amsterdam' },
+      ],
+    })
+    expect(response.status).toBe(422)
+    expect((await admin('GET', '/api/beheer/dealers')).data.dealers).toHaveLength(before)
+  })
+})
+
+describe('address lookup', () => {
+  const realFetch = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = realFetch
+  })
+
+  function fakePdok(docs, { ok = true, fail = false } = {}) {
+    const calls = []
+    globalThis.fetch = async (url, options) => {
+      if (!String(url).startsWith('https://api.pdok.nl/')) return realFetch(url, options)
+      calls.push(String(url))
+      if (fail) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify({ response: { docs } }), { status: ok ? 200 : 500 })
+    }
+    return calls
+  }
+
+  it('fills in street and city from postal code and house number', async () => {
+    const calls = fakePdok([{ straatnaam: 'Museumstraat', woonplaatsnaam: 'Amsterdam' }])
+    const response = await admin('GET', '/api/beheer/adres?postcode=1071xx&huisnummer=1')
+    expect(response.status).toBe(200)
+    expect(response.data).toEqual({ street: 'Museumstraat', city: 'Amsterdam', postalCode: '1071 XX', number: '1' })
+    expect(calls).toHaveLength(1)
+    expect(new URL(calls[0]).searchParams.get('q')).toBe('postcode:1071XX and huisnummer:1')
+  })
+
+  it('prefers the matching house letter', async () => {
+    fakePdok([
+      { straatnaam: 'Laan', woonplaatsnaam: 'Utrecht' },
+      { straatnaam: 'Laan', woonplaatsnaam: 'Utrecht', huisletter: 'A' },
+    ])
+    const response = await admin('GET', '/api/beheer/adres?postcode=3511AA&huisnummer=5&toevoeging=a')
+    expect(response.data).toMatchObject({ street: 'Laan', number: '5a' })
+  })
+
+  it('reports unknown addresses, invalid input and an unreachable service clearly', async () => {
+    fakePdok([])
+    expect((await admin('GET', '/api/beheer/adres?postcode=1071XX&huisnummer=999')).status).toBe(404)
+    expect((await admin('GET', '/api/beheer/adres?postcode=12&huisnummer=1')).status).toBe(422)
+    expect((await admin('GET', '/api/beheer/adres?postcode=1071XX&huisnummer=abc')).status).toBe(422)
+    fakePdok([], { fail: true })
+    const down = await admin('GET', '/api/beheer/adres?postcode=1071XX&huisnummer=1')
+    expect(down.status).toBe(503)
+    expect(down.data.message).toContain('Vul straat en plaats zelf in')
+    fakePdok([], { ok: false })
+    expect((await admin('GET', '/api/beheer/adres?postcode=1071XX&huisnummer=1')).status).toBe(503)
+  })
+
+  it('requires a session', async () => {
+    expect((await call(app, 'GET', '/api/beheer/adres?postcode=1071XX&huisnummer=1')).status).toBe(401)
   })
 })

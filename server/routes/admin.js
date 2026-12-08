@@ -18,6 +18,7 @@ import {
 import { createDays, deleteDay, getDayInfo, monthAvailability, overview, saveDay } from '../services/admin/availability.js'
 import { createBrand, createDealer, createLocation, listBrands, listDealers, renewDealerCode, updateBrand, updateDealer, updateLocation } from '../services/admin/dealers.js'
 import { previewCleanup, runCleanup } from '../services/admin/cleanup.js'
+import { AddressError, lookupAddress } from '../services/admin/address.js'
 import {
   availabilitySchema,
   brandSchema,
@@ -143,6 +144,21 @@ export const adminRoutes = [
   route('PATCH', /^\/api\/beheer\/merken\/(\d+)$/, async ({ db, request, params: [id] }) =>
     json(200, await updateBrand(db, toId(id), await parse(brandSchema, request))),
   ),
+
+  // Adres opzoeken op postcode en huisnummer
+  route('GET', /^\/api\/beheer\/adres$/, async ({ url }) => {
+    try {
+      const address = await lookupAddress({
+        postcode: url.searchParams.get('postcode'),
+        huisnummer: url.searchParams.get('huisnummer'),
+        toevoeging: url.searchParams.get('toevoeging'),
+      })
+      return json(200, address)
+    } catch (error) {
+      if (error instanceof AddressError) return json(error.status, { error: error.code, message: error.message })
+      throw error
+    }
+  }),
 
   // Opruimen
   route('GET', /^\/api\/beheer\/opruimen$/, async ({ db, url, ctx }) => {

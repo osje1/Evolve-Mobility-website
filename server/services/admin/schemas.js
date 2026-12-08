@@ -64,7 +64,10 @@ export const dealerSchema = z.object({
   actief: z.boolean().optional(),
 })
 
-export const newDealerSchema = dealerSchema.extend({ vestiging: locationSchema.optional() })
+export const newDealerSchema = dealerSchema.extend({
+  vestiging: locationSchema.optional(),
+  vestigingen: z.array(locationSchema).max(20, 'Maximaal 20 vestigingen tegelijk.').optional(),
+})
 
 export const brandSchema = z.object({
   naam: requiredText('De naam van het merk', 60),

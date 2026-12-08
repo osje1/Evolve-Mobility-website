@@ -83,7 +83,10 @@ export async function createDealer(db, input) {
       .values({ name: input.naam, contactPerson: input.contactpersoon, contactEmail: input.contactEmail, notes: input.notities, active: input.actief ?? true, ...columns })
       .returning({ id: dealers.id })
     await setDealerBrands(tx, dealer.id, input.merkIds)
-    if (input.vestiging) await tx.insert(locations).values({ dealerId: dealer.id, ...locationValues(input.vestiging) })
+    const newLocations = [...(input.vestiging ? [input.vestiging] : []), ...(input.vestigingen ?? [])]
+    if (newLocations.length > 0) {
+      await tx.insert(locations).values(newLocations.map((location) => ({ dealerId: dealer.id, ...locationValues(location) })))
+    }
     return dealer.id
   })
   return getDealer(db, id)

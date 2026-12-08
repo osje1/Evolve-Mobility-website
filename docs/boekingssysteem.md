@@ -17,7 +17,8 @@ Dit document beschrijft hoe het reserveersysteem werkt, hoe je het lokaal draait
 2. De klant kiest een datum (alleen dagen met beschikbaarheid bij een vestiging van die dealer, vanaf 24 uur vooruit tot 90 dagen), een tijdslot en vult zijn gegevens in. Het slot is direct bezet en de boeking krijgt de status `te_controleren`.
 3. De klant krijgt een bevestiging met agendabijlage, het beheeradres krijgt een melding met een link naar de boeking in het dashboard.
 4. In het dashboard (`/beheer`, inloggen met een link per mail) vergelijkt Oscar kenteken en naam met de lijst van de dealer en klikt "Kenteken klopt" (status `goedgekeurd`, geen mail) of "Afwijzen" (slot vrij, mail aan de klant, optioneel met toelichting). Een goedgekeurde boeking kan later nog worden geannuleerd (slot vrij, mail aan de klant).
-5. Beschikbaarheid stelt Oscar per dag in: een vestiging per datum, pauze aan of uit, losse sloten uit. Dealers, vestigingen en merken worden in het dashboard beheerd; nergens in de code staat een dealer of merk.
+5. In de **Agenda** klikt Oscar een dag aan en kiest waar hij die dag is: eerst het merk (zoekbare lijst), dan de dealer die dat merk voert, dan de vestiging. Daarnaast pauze aan of uit en losse sloten uit. Het dagpaneel toont ook de afspraken van die dag.
+6. Bij **Dealers en merken** maakt Oscar een dealer aan met naam, merken (zoekbare lijst met alle automerken) en een of meer vestigingen. Straat en plaats worden ingevuld vanuit postcode en huisnummer (PDOK, het adressenregister van de overheid). Direct daarna staat de klantlink klaar met een kopieerknop. Nergens in de code staat een dealer.
 
 Tijdsloten: 6 sloten van 75 minuten vanaf 09:00 met 30 minuten pauze na het derde slot. Deze waarden staan in `shared/config.js`.
 
@@ -37,7 +38,7 @@ Tijdsloten: 6 sloten van 75 minuten vanaf 09:00 met 30 minuten pauze na het derd
 ## Database
 
 - `npm run db:migrate` past de migraties toe op de database uit `.env.local` (`DATABASE_URL_UNPOOLED`).
-- `npm run db:seed` zet de beginsituatie neer (Ford en Mercedes, Broekhuis en Gomes, elk met een vestiging). Veilig om vaker te draaien.
+- `npm run db:seed` voegt de lijst met automerken toe (`server/data/carBrands.js`), alleen merken die nog ontbreken. Maakt geen dealers aan. Veilig om vaker te draaien.
 - Na een wijziging in `server/db/schema.js`: `npm run db:generate` maakt een nieuw migratiebestand.
 - Tests gebruiken de aparte database `evolve_test` op dezelfde Neon server. `npm run db:test-reset` maakt die leeg en migreert hem opnieuw. De testcode weigert te draaien op een database met een andere naam.
 
@@ -117,3 +118,7 @@ Niet gebouwd in versie 1. Zo zou het passen in de huidige opzet:
 2. In het dashboard per dealer een CSV upload; de kentekens worden met `normalizeLicensePlate` genormaliseerd, zodat schrijfwijzen met of zonder streepjes gelijk zijn.
 3. Bij "Te controleren" per boeking een label: "Staat op de lijst", "Kenteken staat erop, naam wijkt af" of "Niet gevonden". Oscar blijft zelf klikken; later kan een boeking met een exacte match automatisch worden goedgekeurd.
 4. Een optioneel veld voor een dealerreferentie of klantnummer kan op dezelfde manier: een nullable kolom in `boekingen`, een veld in `customerDetailsSchema` en een extra kolom in de lijst.
+- **Agenda vervangt Beschikbaarheid en Overzicht** (akkoord Oscar). Oude adressen sturen door naar `/beheer/agenda`. Het merk in de agenda is alleen een filter om de dealer te vinden; een dag staat open voor alle klanten van die dealer, want de klantlink is per dealer.
+- **Merkkeuze als zoekbare lijst** (combobox), zoals op AutoScout24: typen filtert, beginletters eerst, accenten tellen niet mee. Een ontbrekend merk kan vanuit de lijst worden toegevoegd. De merkenlijst zelf is data in de database (seed), geen code, zodat merken in het dashboard te beheren blijven.
+- **Adres via postcode en huisnummer met PDOK** (gratis, geen sleutel, overheidsdata) in plaats van Google Maps (betaald, sleutel nodig). De browser vraagt het adres op via onze eigen API (`/api/beheer/adres`), zodat de strenge Content Security Policy blijft staan. Straat en huisnummer blijven samen opgeslagen in `straat_huisnummer`; het formulier haalt ze bij bewerken weer uit elkaar. Tests gebruiken vaste antwoorden (`ADDRESS_LOOKUP=fake`) en hangen niet van internet af.
+- **Contactpersoon, e-mail en notities van een dealer** staan niet meer in het scherm (op verzoek van Oscar). De kolommen blijven in de database, zodat ze later zonder migratie terug kunnen.

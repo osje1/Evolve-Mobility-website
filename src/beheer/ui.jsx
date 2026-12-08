@@ -133,7 +133,7 @@ async function writeClipboard(text) {
   area.remove()
 }
 
-export function CopyButton({ text, label = 'Kopieer', copiedLabel = 'Gekopieerd', size = 'sm', variant = 'secondary', disabled }) {
+export function CopyButton({ text, label = 'Kopieer', copiedLabel = 'Gekopieerd', size = 'sm', variant = 'secondary', disabled, className = '' }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
     try {
@@ -145,7 +145,7 @@ export function CopyButton({ text, label = 'Kopieer', copiedLabel = 'Gekopieerd'
     }
   }
   return (
-    <ActionButton size={size} variant={variant} onClick={copy} disabled={disabled}>
+    <ActionButton size={size} variant={variant} onClick={copy} disabled={disabled} className={`shrink-0 whitespace-nowrap ${className}`}>
       <span aria-live="polite">{copied ? copiedLabel : label}</span>
     </ActionButton>
   )

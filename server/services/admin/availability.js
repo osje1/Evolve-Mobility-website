@@ -1,6 +1,6 @@
 // Dashboard: availability days and the overview of upcoming days.
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
-import { availabilityDays, bookings, dealers, locations } from '../../db/schema.js'
+import { availabilityDays, bookings, brands, dealerBrands, dealers, locations } from '../../db/schema.js'
 import { AdminError } from './bookings.js'
 import { daySlots } from '../../../shared/slots.js'
 import { HOLDING_STATUSES, BOOKING_STATUS } from '../../../shared/config.js'
@@ -68,20 +68,35 @@ export async function locationsByDealer(db) {
       dealerActive: dealers.active,
       id: locations.id,
       name: locations.name,
+      street: locations.street,
+      postalCode: locations.postalCode,
       city: locations.city,
       active: locations.active,
     })
     .from(locations)
     .innerJoin(dealers, eq(dealers.id, locations.dealerId))
     .orderBy(asc(dealers.name), asc(locations.name))
+  // Brands per dealer, so the agenda can filter dealers by brand.
+  const brandRows = await db
+    .select({ dealerId: dealerBrands.dealerId, id: brands.id, name: brands.name })
+    .from(dealerBrands)
+    .innerJoin(brands, eq(brands.id, dealerBrands.brandId))
+    .where(eq(brands.active, true))
+    .orderBy(asc(brands.name))
   const groups = []
   for (const row of rows) {
     let group = groups.find((entry) => entry.id === row.dealerId)
     if (!group) {
-      group = { id: row.dealerId, name: row.dealerName, active: row.dealerActive, locations: [] }
+      group = {
+        id: row.dealerId,
+        name: row.dealerName,
+        active: row.dealerActive,
+        brands: brandRows.filter((brand) => brand.dealerId === row.dealerId).map(({ id, name }) => ({ id, name })),
+        locations: [],
+      }
       groups.push(group)
     }
-    group.locations.push({ id: row.id, name: row.name, city: row.city, active: row.active })
+    group.locations.push({ id: row.id, name: row.name, street: row.street, postalCode: row.postalCode, city: row.city, active: row.active })
   }
   return groups
 }

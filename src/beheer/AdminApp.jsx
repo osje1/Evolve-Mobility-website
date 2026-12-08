@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import LoginPage from './LoginPage.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { api, ApiError } from '../lib/apiClient.js'
 
 const ReviewPage = lazy(() => import('./ReviewPage.jsx'))
-const OverviewPage = lazy(() => import('./OverviewPage.jsx'))
-const AvailabilityPage = lazy(() => import('./AvailabilityPage.jsx'))
+const AgendaPage = lazy(() => import('./AgendaPage.jsx'))
 const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
 const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
 const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
@@ -57,8 +56,10 @@ function AdminApp() {
         }
       >
         <Route index element={<Suspense fallback={null}><ReviewPage /></Suspense>} />
-        <Route path="overzicht" element={<Suspense fallback={null}><OverviewPage /></Suspense>} />
-        <Route path="beschikbaarheid" element={<Suspense fallback={null}><AvailabilityPage /></Suspense>} />
+        <Route path="agenda" element={<Suspense fallback={null}><AgendaPage /></Suspense>} />
+        {/* Former pages, now part of the agenda: old links keep working. */}
+        <Route path="overzicht" element={<Navigate to="/beheer/agenda" replace />} />
+        <Route path="beschikbaarheid" element={<Navigate to="/beheer/agenda" replace />} />
         <Route path="boekingen" element={<Suspense fallback={null}><BookingsPage /></Suspense>} />
         <Route path="boekingen/:id" element={<Suspense fallback={null}><BookingDetailPage /></Suspense>} />
         <Route path="dagplanning/:date" element={<Suspense fallback={null}><DayPlanPage /></Suspense>} />

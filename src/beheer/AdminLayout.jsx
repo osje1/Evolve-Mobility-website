@@ -5,8 +5,7 @@ import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
 
 const NAV = [
   { to: '/beheer', label: 'Te controleren', end: true },
-  { to: '/beheer/overzicht', label: 'Overzicht' },
-  { to: '/beheer/beschikbaarheid', label: 'Beschikbaarheid' },
+  { to: '/beheer/agenda', label: 'Agenda' },
   { to: '/beheer/boekingen', label: 'Boekingen' },
   { to: '/beheer/dealers', label: 'Dealers en merken' },
   { to: '/beheer/opruimen', label: 'Opruimen' },

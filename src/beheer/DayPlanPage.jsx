@@ -37,7 +37,31 @@ function DayPlanPage() {
             {data.bookings.length === 0 ? (
               <p className="mt-6 text-ink-700">Er zijn geen boekingen op deze dag.</p>
             ) : (
-              <div className="relative mt-6 overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base print:border-0 print:shadow-none">
+              <>
+              {/* Phones: one card per appointment, readable on location without scrolling sideways. */}
+              <ul className="mt-6 grid gap-3 sm:hidden print:hidden" aria-label="Afspraken">
+                {data.bookings.map((booking) => (
+                  <li key={booking.id} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-base">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-ink-950">
+                        {booking.startTime} tot {booking.endTime}
+                      </span>
+                      <StatusBadge status={booking.status} />
+                    </div>
+                    <p className="mt-1 text-ink-950">
+                      {booking.firstName} {booking.lastName}
+                    </p>
+                    <p className="font-heading font-semibold tracking-wider text-ink-950">{booking.licensePlateFormatted}</p>
+                    <p className="text-sm text-ink-700">
+                      <VehicleInfo vehicle={booking.vehicle} fallback={customerVehicle(booking)} compact />
+                    </p>
+                    <a href={`tel:${booking.mobile}`} className="mt-1 inline-block text-sm font-semibold text-flare-700 underline underline-offset-4">
+                      {booking.mobileFormatted}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="relative mt-6 hidden overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-base sm:block print:block print:border-0 print:shadow-none">
                 <table className="w-full min-w-[40rem] text-left text-sm">
                   <thead className="border-b border-ink-200 text-xs uppercase tracking-wide text-ink-500">
                     <tr>
@@ -71,6 +95,7 @@ function DayPlanPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </article>
         )}

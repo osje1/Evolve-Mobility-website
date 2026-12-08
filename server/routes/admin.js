@@ -15,7 +15,7 @@ import {
   resendMail,
   updateNote,
 } from '../services/admin/bookings.js'
-import { createDays, deleteDay, getDayInfo, monthAvailability, overview, saveDay } from '../services/admin/availability.js'
+import { createDays, deleteDay, getDayInfo, monthAvailability, saveDay } from '../services/admin/availability.js'
 import { createBrand, createDealer, createLocation, listBrands, listDealers, renewDealerCode, updateBrand, updateDealer, updateLocation } from '../services/admin/dealers.js'
 import { previewCleanup, runCleanup } from '../services/admin/cleanup.js'
 import { AddressError, lookupAddress } from '../services/address.js'
@@ -69,9 +69,6 @@ const route = (method, pattern, handler) => ({ method, pattern, handler: handled
 export const adminRoutes = [
   // Te controleren
   route('GET', /^\/api\/beheer\/te-controleren$/, async ({ db }) => json(200, await pendingReview(db))),
-
-  // Overzicht
-  route('GET', /^\/api\/beheer\/overzicht$/, async ({ db, ctx }) => json(200, await overview(db, ctx.now()))),
 
   // Beschikbaarheid
   route('GET', /^\/api\/beheer\/beschikbaarheid$/, async ({ db, url, ctx }) => json(200, await monthAvailability(db, url.searchParams.get('maand'), ctx.now()))),

@@ -319,11 +319,14 @@ test('filtering the booking list and opening the day plan', async ({ page, db })
 
   await page.goto(`/beheer/dagplanning/${date}`)
   await expect(page.getByRole('heading', { name: new RegExp(`Dagplanning ${formatDateLong(date)}`, 'i') })).toBeVisible()
-  const rows = page.getByRole('row')
-  await expect(rows).toHaveCount(3)
-  await expect(rows.nth(1)).toContainText('09:00 tot 10:15')
-  await expect(rows.nth(1)).toContainText('AB-123-C')
-  await expect(rows.nth(1)).toContainText('06 12345678')
+  // Phones show one card per appointment, wider screens (and print) a table.
+  const narrow = page.viewportSize().width < 640
+  const items = narrow ? page.getByRole('list', { name: 'Afspraken' }).getByRole('listitem') : page.getByRole('row')
+  await expect(items).toHaveCount(narrow ? 2 : 3)
+  const first = items.nth(narrow ? 0 : 1)
+  await expect(first).toContainText('09:00 tot 10:15')
+  await expect(first).toContainText('AB-123-C')
+  await expect(first).toContainText('06 12345678')
 })
 
 test('cleaning up old personal data after a confirmation', async ({ page, db }) => {

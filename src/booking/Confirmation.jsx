@@ -44,6 +44,7 @@ function Confirmation({ booking, headingRef }) {
         <p>
           U ontvangt een bevestiging per e-mail op <span className="font-semibold text-ink-950">{booking.email}</span>.
         </p>
+        <p>Wij controleren uw kenteken nog bij de dealer. Klopt er iets niet, dan hoort u van ons. Anders hoeft u niets te doen.</p>
         <p>
           Wilt u iets wijzigen? Reageer dan op die e-mail of mail naar{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">

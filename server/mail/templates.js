@@ -132,6 +132,9 @@ function fullName(booking) {
   return `${booking.firstName} ${booking.lastName}`.trim()
 }
 
+// The booking is checked against the dealer's list afterwards; only a problem leads to another mail.
+const KENTEKEN_CHECK = 'Wij controleren uw kenteken nog bij de dealer. Klopt er iets niet, dan hoort u van ons. Anders hoeft u niets te doen.'
+
 const SIGNATURE_HTML = p('Met vriendelijke groet,<br>Oscar<br>Evolve Mobility')
 const SIGNATURE_TEXT = 'Met vriendelijke groet,\nOscar\nEvolve Mobility'
 
@@ -147,7 +150,7 @@ export function customerConfirmationMail(booking, location) {
     title: subject,
     preheader: `Uw afspraak op ${date} om ${booking.startTime}.`,
     content: [
-      heading('Uw afspraak is bevestigd'),
+      heading('Uw afspraak is ingepland'),
       p(`Beste ${escapeHtml(fullName(booking))},`),
       p('Bedankt voor uw reservering. Hierbij bevestigen wij uw afspraak voor de training Elektrisch rijden.'),
       detailsTable([
@@ -156,7 +159,8 @@ export function customerConfirmationMail(booking, location) {
         ['Locatie', locationHtml(location)],
         ['Kenteken', escapeHtml(plate)],
       ]),
-      p('Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. U neemt rustig de functies en instellingen door die voor u belangrijk zijn.'),
+      p('Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. We nemen rustig de functies en instellingen door die voor u belangrijk zijn.'),
+      p(KENTEKEN_CHECK),
       p(`Wilt u iets wijzigen? Reageer dan op deze e-mail of mail naar ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}. Verandert er aan onze kant iets, dan bellen of appen wij u op ${escapeHtml(mobile)}.`),
       p('In de bijlage vindt u de afspraak als agendabestand.'),
       SIGNATURE_HTML,
@@ -172,7 +176,9 @@ export function customerConfirmationMail(booking, location) {
     `Locatie:\n${locationText(location)}`,
     `Kenteken: ${plate}`,
     '',
-    'Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. U neemt rustig de functies en instellingen door die voor u belangrijk zijn.',
+    'Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. We nemen rustig de functies en instellingen door die voor u belangrijk zijn.',
+    '',
+    KENTEKEN_CHECK,
     '',
     `Wilt u iets wijzigen? Reageer dan op deze e-mail of mail naar ${CONTACT_EMAIL}. Verandert er aan onze kant iets, dan bellen of appen wij u op ${mobile}.`,
     '',
@@ -325,7 +331,7 @@ export function loginLinkMail(loginUrl, minutes) {
     preheader: `Uw inloglink is ${minutes} minuten geldig.`,
     content: [
       heading('Inloggen op het dashboard'),
-      p(`Gebruik de knop hieronder om in te loggen. De link is ${minutes} minuten geldig en werkt een keer.`),
+      p(`Gebruik de knop hieronder om in te loggen. De link is ${minutes} minuten geldig en werkt één keer.`),
       button(loginUrl, 'Inloggen'),
       p(`Werkt de knop niet? Kopieer dan deze link in uw browser:<br><span style="word-break:break-all;">${link(loginUrl)}</span>`),
       p('Heeft u deze e-mail niet aangevraagd? Dan kunt u hem negeren.'),
@@ -334,7 +340,7 @@ export function loginLinkMail(loginUrl, minutes) {
   const text = [
     'Inloggen op het dashboard',
     '',
-    `Open deze link om in te loggen. De link is ${minutes} minuten geldig en werkt een keer:`,
+    `Open deze link om in te loggen. De link is ${minutes} minuten geldig en werkt één keer:`,
     loginUrl,
     '',
     'Heeft u deze e-mail niet aangevraagd? Dan kunt u hem negeren.',

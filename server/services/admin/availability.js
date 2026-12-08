@@ -1,4 +1,4 @@
-// Dashboard: availability days and the overview of upcoming days.
+// Dashboard: availability days for the agenda.
 import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
 import { availabilityDays, bookings, brands, dealerBrands, dealers, locations } from '../../db/schema.js'
 import { AdminError } from './bookings.js'
@@ -204,7 +204,7 @@ export async function createDays(db, input, now) {
   const skipped = []
   for (const date of dates) {
     if (date < today) skipped.push({ date, reason: 'Datum ligt in het verleden.' })
-    else if (taken.has(date)) skipped.push({ date, reason: 'Op deze datum is al beschikbaarheid ingesteld.' })
+    else if (taken.has(date)) skipped.push({ date, reason: 'Op deze datum staat al een dag in de agenda.' })
     else created.push(date)
   }
   if (created.length > 0) {
@@ -214,15 +214,4 @@ export async function createDays(db, input, now) {
       .onConflictDoNothing()
   }
   return { created, skipped }
-}
-
-// Upcoming days with their location and counts.
-export async function overview(db, now) {
-  const today = todayInAmsterdam(now)
-  const days = await daysQuery(db).where(gte(availabilityDays.date, today)).orderBy(asc(availabilityDays.date)).limit(200)
-  const held = await holdingBookings(
-    db,
-    days.map((day) => day.date),
-  )
-  return { today, days: days.map((day) => describeDay(day, held.get(day.date) ?? [])) }
 }

@@ -146,7 +146,6 @@ describe('protection of dashboard routes', () => {
     const routes = [
       ['GET', '/api/beheer/sessie'],
       ['GET', '/api/beheer/te-controleren'],
-      ['GET', '/api/beheer/overzicht'],
       ['GET', '/api/beheer/beschikbaarheid?maand=2027-02'],
       ['PUT', '/api/beheer/beschikbaarheid/2027-02-10'],
       ['DELETE', '/api/beheer/beschikbaarheid/2027-02-10'],

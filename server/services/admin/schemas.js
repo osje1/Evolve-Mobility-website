@@ -92,7 +92,7 @@ export const availabilitySchema = z.object({
 })
 
 export const bulkAvailabilitySchema = z.object({
-  datums: z.array(dateString).min(1, 'Kies minstens een datum.').max(100, 'Kies maximaal 100 datums tegelijk.'),
+  datums: z.array(dateString).min(1, 'Kies minstens één datum.').max(100, 'Kies maximaal 100 datums tegelijk.'),
   vestigingId: id,
   pauzeAan: z.boolean().default(true),
 })

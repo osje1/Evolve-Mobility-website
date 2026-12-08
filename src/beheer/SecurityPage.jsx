@@ -80,7 +80,7 @@ function SecurityPage() {
         {(data) => (
           <div className="grid max-w-2xl gap-6">
             <Panel>
-              <h2 className="text-lg font-semibold">Inloggen met een authenticator app</h2>
+              <h2 className="text-lg font-semibold">Inloggen met een authenticator-app</h2>
               {data.active ? (
                 <div className="mt-3 grid gap-4">
                   <p className="text-ink-700">
@@ -101,7 +101,7 @@ function SecurityPage() {
               ) : (
                 <div className="mt-3 grid gap-4">
                   <p className="text-ink-700">
-                    Met een authenticator app (zoals Google Authenticator, Microsoft Authenticator, 1Password of de Wachtwoorden app op uw iPhone) logt u
+                    Met een authenticator-app (zoals Google Authenticator, Microsoft Authenticator, 1Password of de Wachtwoorden-app op uw iPhone) logt u
                     in met uw e-mailadres en een code van zes cijfers, zonder uw mailbox te openen.
                   </p>
                   {!setup && (
@@ -117,8 +117,8 @@ function SecurityPage() {
               <Panel aria-label="Authenticator instellen">
                 <ol className="grid gap-5">
                   <li className="grid gap-3">
-                    <p className="font-semibold text-ink-950">1. Scan deze QR-code met uw authenticator app</p>
-                    <img src={setup.qr} alt="QR-code voor de authenticator app" width="220" height="220" className="h-56 w-56 rounded-xl border border-ink-100 bg-white p-2" />
+                    <p className="font-semibold text-ink-950">1. Scan deze QR-code met uw authenticator-app</p>
+                    <img src={setup.qr} alt="QR-code voor de authenticator-app" width="220" height="220" className="h-56 w-56 rounded-xl border border-ink-100 bg-white p-2" />
                     <p className="text-sm text-ink-600">Lukt scannen niet? Voer dan deze sleutel handmatig in de app in:</p>
                     <div className="flex flex-wrap items-center gap-2">
                       <code className="rounded-lg bg-ink-50 px-3 py-2 font-mono text-sm tracking-wider text-ink-950" data-testid="authenticator-sleutel">
@@ -127,9 +127,9 @@ function SecurityPage() {
                       <CopyButton text={setup.secret} label="Kopieer sleutel" copiedLabel="Sleutel gekopieerd" />
                     </div>
                     <p className="text-sm text-ink-600">
-                      Bekijkt u deze pagina op de telefoon met uw authenticator app?{' '}
+                      Bekijkt u deze pagina op de telefoon met uw authenticator-app?{' '}
                       <a href={setup.uri} className="font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
-                        Open in authenticator app
+                        Open in authenticator-app
                       </a>
                     </p>
                   </li>

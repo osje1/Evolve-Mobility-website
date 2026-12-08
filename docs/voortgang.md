@@ -57,7 +57,7 @@ Klaar:
 - Mailmodule (`server/mail/`): Resend via `fetch`, afzender `Evolve Mobility <afspraken@mail.evolvemobility.nl>`, reply-to `info@evolvemobility.nl`, HTML in de huisstijl plus tekstversie, agendabijlage (.ics) met de tijdzone Europe/Amsterdam.
 - Vier mails rond boekingen (bevestiging klant, melding aan beheer, afwijzing, annulering) en de inlogmail (voor fase 5).
 - Na een boeking gaan de bevestiging en de melding direct uit. De status per mail staat in `boeking_mails`; een mislukte mail laat de boeking niet mislukken.
-- `public/mail-logo.png` (nieuw bestand): logo voor in de mails, wordt na livegang geladen vanaf `https://www.evolvemobility.nl/mail-logo.png`.
+- Logo in de mails: komt van het logobestand dat de live site al gebruikt (zie Gemaakte keuzes in `docs/boekingssysteem.md`).
 
 Getest:
 - Unit tests: agendabijlage (lokale tijd met tijdzone, ook op de dag van de zomertijd, escaping, regels van max 75 bytes), templates (onderwerpen, inhoud in HTML en tekst, escaping van alle ingevulde waarden, geen gedachtestreepjes, aanspreekvorm u).
@@ -138,6 +138,15 @@ Getest: `npm test` met 71 unit, 81 API en 53 end to end tests groen. Nieuw getes
 
 Getest: 79 unit, 92 API en 55 end to end tests groen. Nieuw: TOTP tegen de RFC testwaarden, base32, het venster van een tijdstap, hergebruik van een code (ook bij gelijktijdige verzoeken), instellen en bevestigen, verlopen instelling, oude authenticator blijft werken tot de nieuwe bevestigd is, gelijke foutmelding, grenzen per apparaat en per dag, uitzetten, 401 zonder sessie, 403 van een andere herkomst, en de hele flow in de browser (instellen, uitloggen, inloggen met e-mailadres en code, adres onthouden).
 
+## Eindcontrole (8 december 2026)
+
+Gecontroleerd en waar nodig aangepast:
+- Code: geen ongebruikte imports, geen debugcode, geen gedachtestreepjes (91 bestanden automatisch gecontroleerd). Verwijderd: de ongebruikte route `/api/beheer/overzicht` en `public/mail-logo.png`.
+- Teksten van klantpagina's, dashboard, mails en foutmeldingen nagelezen. Aangepast: de bevestigingsmail zei "Uw afspraak is bevestigd" terwijl een afwijzing daarna "kon niet worden bevestigd" zegt; nu "Uw afspraak is ingepland" met de zin dat het kenteken nog bij de dealer wordt gecontroleerd en de klant alleen iets hoort als er iets niet klopt (ook op het bevestigingsscherm). Verder "werkt één keer", "We nemen rustig de functies door", "authenticator-app", "minstens één datum".
+- Schermen opnieuw bekeken op 375, 768 en 1440 pixels. Aangepast: de dagplanning toont op de telefoon kaarten per afspraak in plaats van een tabel die opzij scrolt (afdrukken blijft een tabel).
+- Tests: 79 unit, 92 API en 59 end to end tests groen; build zonder waarschuwingen.
+- Echte doorloop op de lokale proefomgeving met de echte PDOK, RDW en mail: dealer met adres via postcode, dag in de agenda via merk, boeking met echt kenteken (Mercedes-Benz EQA, elektrisch herkend), mails verzonden, auto met stekkersymbool in het dashboard. Daarna alles opgeruimd.
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel
@@ -159,13 +168,13 @@ Project evolve-mobility-website, Settings, Environment Variables. De variabelen 
 
 ### 2. Testmails bekijken
 
-In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp. Controleer opmaak, logo en of ze niet in spam belanden. Het logo komt in deze testmails van het bestaande logo bestand op de live site; na livegang komt het van `/mail-logo.png`.
+In info@evolvemobility.nl staan vijf mails met "[Test]" in het onderwerp. Controleer opmaak, logo en of ze niet in spam belanden. Inmiddels zijn de mails omgezet naar een donker thema; de laatste testmails hebben "[Test 2]" in het onderwerp.
 
 ### 3. Testlijst voor de preview
 
 Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1.vercel.app (of de nieuwste via Vercel, Deployments). Eerst punt 1 doen en opnieuw laten bouwen.
 
-1. Open `/beheer`, vraag een inloglink aan met info@evolvemobility.nl, open de link uit de mail en klik "Inloggen". Je ziet "Te controleren".
+1. Open `/dashboard`, kies "Stuur een inloglink per e-mail", open de link uit de mail en klik "Inloggen". Stel daarna onder Beveiliging de authenticator in; vanaf dan log je in met e-mailadres en code.
 2. Ga naar Dealers en merken, klik "Nieuwe dealer toevoegen". Vul de naam in, kies de merken, vul per vestiging naam, postcode en huisnummer in (straat en plaats komen vanzelf). Kopieer de klantlink.
 3. Ga naar Agenda, klik een dag minstens twee dagen vooruit, kies merk, dealer en vestiging en sla op.
 4. Open de klantlink in een privevenster op je telefoon. Controleer: naam van de dealer bovenaan, de datum met plaats, de vrije tijden, het adres. Boek met je eigen e-mailadres en je eigen mobiele nummer.

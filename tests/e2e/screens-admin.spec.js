@@ -72,7 +72,7 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/beheer/beveiliging')
     await page.getByRole('button', { name: /Authenticator instellen|Opnieuw instellen/ }).click()
-    await expect(page.getByRole('img', { name: 'QR-code voor de authenticator app' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'QR-code voor de authenticator-app' })).toBeVisible()
     await page.screenshot({ path: `screenshots/beheer-beveiliging-${width}.png`, fullPage: true })
   }
   await page.getByRole('button', { name: 'Uitloggen' }).click()

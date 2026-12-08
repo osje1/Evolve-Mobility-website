@@ -46,7 +46,7 @@ test('setting up an authenticator once, then logging in with e-mail address and 
   await loginAsAdmin(page, '/beheer/beveiliging')
   await expect(page.getByRole('heading', { name: 'Beveiliging', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'Authenticator instellen' }).click()
-  await expect(page.getByRole('img', { name: 'QR-code voor de authenticator app' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'QR-code voor de authenticator-app' })).toBeVisible()
   const secret = (await page.getByTestId('authenticator-sleutel').textContent()).replace(/\s/g, '')
   expect(secret).toMatch(/^[A-Z2-7]{32}$/)
   await page.getByLabel('Code uit de app').fill('000000')

@@ -111,11 +111,11 @@ function LoginPage() {
           ) : state.status === 'sent' ? (
             <div className="mt-6">
               <Notice tone="success">{state.message}</Notice>
-              <p className="mt-4 text-sm text-ink-600">De link is 15 minuten geldig en werkt een keer.</p>
+              <p className="mt-4 text-sm text-ink-600">De link is 15 minuten geldig en werkt één keer.</p>
             </div>
           ) : mode === 'code' ? (
             <form onSubmit={loginWithCode} className="mt-6 grid gap-5" aria-label="Inloggen met code">
-              <p className="text-ink-700">Vul uw e-mailadres en de code uit uw authenticator app in.</p>
+              <p className="text-ink-700">Vul uw e-mailadres en de code uit uw authenticator-app in.</p>
               {state.status === 'error' && <Notice tone="error">{state.message}</Notice>}
               <TextField
                 label="E-mailadres"
@@ -166,7 +166,7 @@ function LoginPage() {
               </ActionButton>
               <p className="text-sm text-ink-600">
                 <button type="button" onClick={() => switchMode('code')} className="font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
-                  Inloggen met een code uit uw authenticator app
+                  Inloggen met een code uit uw authenticator-app
                 </button>
               </p>
             </form>

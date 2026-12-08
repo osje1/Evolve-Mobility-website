@@ -311,15 +311,15 @@ describe('availability', () => {
     expect((await admin('POST', '/api/beheer/beschikbaarheid/meerdere', { datums: [], vestigingId: a.location.id })).status).toBe(422)
   })
 
-  it('shows upcoming days with counts in the overview', async () => {
+  it('shows per day in the agenda how many bookings are pending, approved and free', async () => {
     await put('2027-02-10', { vestigingId: a.location.id, uitgeschakeldeSloten: ['15:45'] })
-    await createDay(db, { date: '2027-01-25', locationId: a.location.id })
     const first = await book(a, { startTime: '09:00' })
     await book(a, { startTime: '10:15' })
     await admin('POST', `/api/beheer/boekingen/${first.id}/goedkeuren`)
-    const response = await admin('GET', '/api/beheer/overzicht')
+    const response = await admin('GET', '/api/beheer/beschikbaarheid?maand=2027-02')
     expect(response.data.days).toHaveLength(1)
     expect(response.data.days[0]).toMatchObject({ date: '2027-02-10', pending: 1, approved: 1, free: 3, location: { name: 'Broekhuis Aalsmeer' }, dealer: { name: 'Broekhuis' } })
+    expect((await admin('GET', '/api/beheer/overzicht')).status).toBe(404)
   })
 })
 

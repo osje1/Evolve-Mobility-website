@@ -116,7 +116,7 @@ test('templates: own text per brand with fallback to Standaard, live preview, te
   const { cupra, volkswagen } = await arrange(db)
   await loginAsAdmin(page, '/beheer/mailing/templates')
   await expect(page.getByTestId(`template-${cupra.id}-uitnodiging`)).toContainText('Standaard')
-  await expect(page.getByTestId('template-standaard-uitnodiging')).toContainText('Nog niet compleet')
+  await expect(page.getByTestId('template-standaard-uitnodiging')).not.toContainText('Nog niet compleet')
 
   await page.getByTestId(`template-${cupra.id}-uitnodiging`).click()
   await expect(page.getByRole('heading', { name: 'Cupra: Uitnodiging' })).toBeVisible()
@@ -125,7 +125,10 @@ test('templates: own text per brand with fallback to Standaard, live preview, te
   await expect(preview).toContainText('Uw gratis training Elektrisch Rijden voor uw Cupra')
   await expect(preview).toContainText('Beste Jan,')
   await expect(preview).toContainText('U ontvangt deze e-mail in opdracht van uw dealer Voorbeelddealer')
-  await expect(page.getByTestId('template-blokkade')).toContainText('[Let op: dit aanbod is geldig')
+  await expect(page.getByTestId('template-blokkade')).toHaveCount(0)
+  // Text between square brackets marks a placeholder and blocks sending.
+  await page.getByLabel('Tekst', { exact: true }).fill('Beste {{aanhef}},\n\n[nog invullen]')
+  await expect(page.getByTestId('template-blokkade')).toContainText('[nog invullen]')
 
   // Unknown variable: an error and no saving.
   await page.getByLabel('Onderwerp', { exact: true }).fill('Training voor {{klantnaam}}')
@@ -148,6 +151,16 @@ test('templates: own text per brand with fallback to Standaard, live preview, te
   expect(mail.text).toContain('Plan uw training in')
 
   await page.getByRole('link', { name: 'Terug naar templates' }).click()
+  // Searching a brand brings it to the top; no match says so.
+  const brandRows = page.getByRole('listitem').filter({ has: page.getByTestId(/^template-\d+-uitnodiging$/) })
+  await expect(brandRows).toHaveCount(2)
+  await page.getByLabel('Zoek een merk').fill('volks')
+  await expect(brandRows).toHaveCount(1)
+  await expect(brandRows.first()).toContainText('Volkswagen')
+  await expect(page.getByTestId('template-standaard-uitnodiging')).toBeVisible()
+  await page.getByLabel('Zoek een merk').fill('xyz')
+  await expect(page.getByText('Geen merk gevonden met "xyz".')).toBeVisible()
+  await page.getByLabel('Zoek een merk').fill('')
   await expect(page.getByTestId(`template-${cupra.id}-uitnodiging`)).toContainText('Eigen tekst')
   await expect(page.getByTestId(`template-${cupra.id}-herinnering_1`)).toContainText('Standaard')
   await expect(page.getByTestId(`template-${volkswagen.id}-uitnodiging`)).toContainText('Standaard')
@@ -204,6 +217,16 @@ test('select and send: confirmation with count, skipped, template and example; d
   await expect(dialog).toContainText('Maximaal 80 mailingmails per dag, vandaag al 0 verstuurd. Alles kan vandaag uit.')
   await expect(dialog.getByRole('figure', { name: 'Voorbeeld van de mail' })).toContainText('Beste Anna,')
 
+  // Change the text right before sending: saved as Cupra's own text, the Standaard text stays the same.
+  await dialog.getByRole('button', { name: 'Tekst voor Cupra wijzigen' }).click()
+  await expect(dialog.getByText('Cupra gebruikt nu de Standaard tekst.')).toBeVisible()
+  await dialog.getByLabel('Onderwerp', { exact: true }).fill('Uw training voor uw {{merk}}, {{voornaam}}')
+  await expect(dialog.getByRole('figure', { name: 'Voorbeeld van de mail' })).toContainText(/Uw training voor uw Cupra, \w+/)
+  await dialog.getByRole('button', { name: 'Opslaan en terug' }).click()
+  await expect(dialog.getByText('De uitnodiging voor Cupra is opgeslagen.')).toBeVisible()
+  await expect(dialog).toContainText('Cupra (2): eigen template Cupra')
+  await expect(dialog.getByTestId('verzend-aantal')).toHaveText('2')
+
   await dialog.getByRole('button', { name: 'Testmail naar mezelf' }).click()
   await expect(dialog.getByText('Testmail voor Anna Test verstuurd naar info@evolvemobility.nl.')).toBeVisible()
 
@@ -216,7 +239,7 @@ test('select and send: confirmation with count, skipped, template and example; d
   await expect.poll(async () => (await realSends()).length).toBe(2)
   const sent = await realSends()
   expect(sent.map((mail) => /Beste (\w+),/.exec(mail.text)[1]).sort()).toEqual(['Anna', 'Bert'])
-  expect(sent.every((mail) => mail.subject === '[TEST] Uw gratis training Elektrisch Rijden voor uw Cupra')).toBe(true)
+  expect(sent.map((mail) => mail.subject).sort()).toEqual(['[TEST] Uw training voor uw Cupra, Anna', '[TEST] Uw training voor uw Cupra, Bert'])
   expect(sent.every((mail) => mail.to === 'info@evolvemobility.nl' && mail.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click')).toBe(true)
 
   // Sending the same selection again: nobody is invited twice.
@@ -233,7 +256,7 @@ test('select and send: confirmation with count, skipped, template and example; d
   await page.getByRole('link', { name: 'Verzendlog' }).click()
   const log = page.getByRole('list', { name: 'Verzendlog' })
   await expect(log.getByRole('listitem')).toHaveCount(2)
-  await expect(log).toContainText('Uitnodiging: Uw gratis training Elektrisch Rijden voor uw Cupra')
+  await expect(log).toContainText('Uitnodiging: Uw training voor uw Cupra')
   await expect(log.getByText('Test', { exact: true })).toHaveCount(2)
 })
 

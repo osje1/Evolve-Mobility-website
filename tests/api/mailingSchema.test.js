@@ -72,8 +72,21 @@ describe('mailing defaults (seed)', () => {
     expect(rows.find((row) => row.step === 'uitnodiging').subject).toBe('Eigen onderwerp')
   })
 
-  it('keeps the validity sentence between square brackets in every default template', () => {
-    for (const template of DEFAULT_TEMPLATES) expect(template.body).toContain('[Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.]')
+  it('has the validity sentence as plain text, so the default templates can be sent as they are', () => {
+    for (const template of DEFAULT_TEMPLATES) {
+      expect(template.body).toContain('Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.')
+      expect(template.body).not.toContain('[')
+    }
+  })
+
+  it('drops the brackets around the old placeholder in saved templates and leaves other text alone', async () => {
+    const old = '[Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.]'
+    await db.insert(mailingTemplates).values({ ...DEFAULT_TEMPLATES[0], brandId: null, body: `Eigen tekst.\n\n${old}\n\n[nog invullen]` })
+    await ensureMailingDefaults(db)
+    const rows = await db.select().from(mailingTemplates)
+    expect(rows.find((row) => row.step === 'uitnodiging').body).toBe(
+      'Eigen tekst.\n\nLet op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.\n\n[nog invullen]',
+    )
   })
 })
 

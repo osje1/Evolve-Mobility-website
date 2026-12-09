@@ -1,6 +1,8 @@
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LoadState, useAdminData } from '../ui.jsx'
+import { LoadState, inputClass, useAdminData } from '../ui.jsx'
 import { MAILING_STEP_LABELS, MAILING_STEPS } from '../../../shared/config.js'
+import { filterOptions } from '../../../shared/search.js'
 
 function Cell({ to, label, own, check, testId }) {
   const problem = !check.ok ? 'Bevat fouten' : !check.sendable ? 'Nog niet compleet' : null
@@ -20,14 +22,33 @@ function Cell({ to, label, own, check, testId }) {
 // Matrix of brands (plus Standaard) against the three steps. A brand without its own text uses Standaard.
 function TemplatesTab() {
   const matrix = useAdminData('/mailing/templates')
+  const [query, setQuery] = useState('')
+  const searchId = useId()
   return (
     <LoadState state={matrix}>
-      {(data) => (
+      {(data) => {
+        // Typing a brand brings it to the top: names that start with the text first, then the rest that contain it.
+        const rows = filterOptions(data.rows, query, (row) => row.brand.name)
+        return (
         <div className="grid gap-4">
           <p className="text-sm text-ink-700">
             Per merk kunt u een eigen tekst maken. Heeft een merk geen eigen tekst, dan gebruikt de mail de Standaard tekst. Het logo, de afsluiting en de afmeldregel
             onderaan staan vast. Een tekst met iets tussen vierkante haken kan niet worden verstuurd.
           </p>
+          <div className="grid max-w-sm gap-1.5">
+            <label htmlFor={searchId} className="text-sm font-medium text-ink-700">
+              Zoek een merk
+            </label>
+            <input
+              id={searchId}
+              type="search"
+              className={inputClass}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Bijvoorbeeld Mercedes"
+              autoComplete="off"
+            />
+          </div>
           <div className="hidden grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,1fr))] gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-ink-500 sm:grid">
             <span>Merk</span>
             {MAILING_STEPS.map((step) => (
@@ -50,7 +71,7 @@ function TemplatesTab() {
                 ))}
               </div>
             </li>
-            {data.rows.map((row) => (
+            {rows.map((row) => (
               <li key={row.brand.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,1fr))] sm:items-stretch">
                 <span className="self-center font-medium text-ink-900">{row.brand.name}</span>
                 <div className="grid grid-cols-3 gap-2 sm:contents">
@@ -68,8 +89,10 @@ function TemplatesTab() {
               </li>
             ))}
           </ul>
+          {query && rows.length === 0 && <p className="text-sm text-ink-600">Geen merk gevonden met &quot;{query}&quot;.</p>}
         </div>
-      )}
+        )
+      }}
     </LoadState>
   )
 }

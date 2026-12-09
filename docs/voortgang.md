@@ -226,7 +226,7 @@ Preview van de branch: https://evolve-mobility-website-git-boekingssysteem-osje1
 Niets hiervan is al gedaan. Volgorde aanhouden.
 
 1. **Testmails bekijken.** In info@evolvemobility.nl staan drie mails met "[TEST]": de uitnodiging, herinnering 1 en herinnering 2. Ze komen van `training@mail.evolvemobility.nl`. Controleer opmaak, donkere modus en de map spam.
-2. **Geldigheidszin vervangen.** In alle drie de standaardteksten staat "[Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.]". Zolang er tekst tussen vierkante haken staat, verstuurt het systeem niets. Pas de zin aan (zonder haken) onder Mailing, Templates.
+2. ~~**Geldigheidszin vervangen.**~~ Gedaan op 2026-12-09: op verzoek van Oscar staat de zin "Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}." nu zonder haken in de standaardteksten. Opgeslagen teksten met de oude zin tussen haken worden automatisch bijgewerkt.
 3. **Voettekst controleren.** Elke mail eindigt met: "U ontvangt deze e-mail in opdracht van uw dealer {{dealer}}, omdat u een nieuwe auto heeft gekocht. Wilt u geen herinneringen meer ontvangen? Meld u dan af via deze link." Deze tekst staat vast in `shared/config.js` (`MAILING_FOOTER`). Laat weten als hij anders moet.
 4. **Privacytekst controleren.** Op `/privacyverklaring` staat een nieuwe alinea over de uitnodigingen namens de dealer, gemarkeerd als concept. Controleer vooral de rol van Evolve Mobility (verwerker namens de dealer) en de bewaartermijn.
 5. **Omgevingsvariabelen in Vercel** (Settings, Environment Variables, niet zelf door Claude toegevoegd):

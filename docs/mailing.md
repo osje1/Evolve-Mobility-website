@@ -44,7 +44,9 @@ Opzet:
 ### Templates (fase 3)
 
 - Een merk zonder eigen tekst gebruikt de Standaard tekst. Terugzetten naar Standaard verwijdert de eigen tekst.
-- Een onbekende variabele of een kapotte accolade kan niet worden opgeslagen. Tekst tussen vierkante haken kan wel worden opgeslagen, maar blokkeert het verzenden. Daarom staat de geldigheidszin in de standaardteksten tussen haken.
+- Een onbekende variabele of een kapotte accolade kan niet worden opgeslagen. Tekst tussen vierkante haken kan wel worden opgeslagen, maar blokkeert het verzenden. De geldigheidszin stond eerst tussen haken; op verzoek van Oscar is dat sinds 2026-12-09 gewone tekst, zodat de standaardteksten direct verstuurd kunnen worden. `ensureMailingDefaults` haalt in opgeslagen teksten alleen de haken rond precies die oude zin weg.
+- In het verzendscherm staat per merk een knop Wijzigen. Die past de uitnodiging aan vlak voor het versturen en slaat hem op als eigen tekst van dat merk, zodat de Standaard tekst voor andere merken niet verandert.
+- Bij Templates zoekt een zoekveld op merk: merken die met de getypte letters beginnen komen bovenaan.
 - Een testmail naar uzelf kan altijd, ook met haken, en gaat altijd naar het beheeradres met [TEST] in het onderwerp.
 - Het voorbeeld in het dashboard gebruikt dezelfde code als de echte mail (`shared/mailingTemplate.js`), met de gegevens van de eerste klant van dat merk of anders voorbeeldgegevens.
 

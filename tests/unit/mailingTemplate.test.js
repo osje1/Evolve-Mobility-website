@@ -55,11 +55,11 @@ describe('checkTemplate', () => {
     expect(checkTemplate({ ...valid, subject: 'Training [concept' }).sendable).toBe(false)
   })
 
-  it('keeps the default templates blocked until the validity sentence is replaced', () => {
+  it('lets the default templates be sent as they are', () => {
     for (const template of DEFAULT_TEMPLATES) {
       const result = checkTemplate(template)
       expect(result.ok, template.step).toBe(true)
-      expect(result.sendable, template.step).toBe(false)
+      expect(result.sendable, template.step).toBe(true)
       expect(template.buttonText).toBe('Plan uw training in')
     }
   })

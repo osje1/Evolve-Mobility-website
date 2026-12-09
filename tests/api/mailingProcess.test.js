@@ -88,7 +88,7 @@ describe('a series in time', () => {
     expect(invitation.from).toBe('Evolve Mobility <training@mail.evolvemobility.nl>')
     expect(invitation.replyTo).toBe('info@evolvemobility.nl')
     expect(invitation.text).toContain('Beste Anna,')
-    expect(invitation.text).toMatch(/Plan uw training in: http:\/\/localhost:5173\/datuminplannen\/[A-Za-z0-9]+/)
+    expect(invitation.text).toMatch(/Plan uw training in: http:\/\/localhost:5173\/datuminplannen\/[A-Za-z0-9_-]+/)
     expect(invitation.text).toContain('U ontvangt deze e-mail in opdracht van uw dealer Gomes')
     const token = unsubscribeToken(emailHash('anna@voorbeeld.nl'))
     expect(invitation.headers).toEqual({

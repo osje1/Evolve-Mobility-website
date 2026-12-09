@@ -35,8 +35,8 @@ describe('template matrix', () => {
     for (const cell of data.standard) {
       const expected = DEFAULT_TEMPLATES.find((template) => template.step === cell.step)
       expect(cell.template).toMatchObject({ subject: expected.subject, body: expected.body, buttonText: 'Plan uw training in' })
-      // The validity sentence in brackets keeps sending blocked.
-      expect(cell.check).toMatchObject({ ok: true, sendable: false })
+      // The default texts can be sent as they are (Oscar chose to keep the validity sentence).
+      expect(cell.check).toMatchObject({ ok: true, sendable: true })
     }
     expect(data.rows.map((row) => row.brand.name)).toEqual(['Cupra', 'Volkswagen'])
     expect(data.rows[0].cells.every((cell) => !cell.own)).toBe(true)

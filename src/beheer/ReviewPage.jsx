@@ -40,13 +40,9 @@ function BookingCard({ booking, onApprove, onReject, busy }) {
           {booking.mailing && (
             <p className="mt-2 text-sm" data-testid="mailinglijst">
               {booking.mailing.found ? (
-                <span className={booking.mailing.nameMatches ? 'text-emerald-800' : 'text-flare-800'}>
-                  Staat in lijst: {booking.mailing.name || 'zonder naam'}
-                  {booking.mailing.list ? ` (${booking.mailing.list})` : ''}
-                  {booking.mailing.by === 'email' ? ', gevonden op e-mailadres' : ''}. {booking.mailing.nameMatches ? 'Naam komt overeen.' : 'Naam wijkt af.'}
-                </span>
+                <span className="text-emerald-800">Kenteken staat in de mailinglijst{booking.mailing.list ? ` (${booking.mailing.list})` : ''}.</span>
               ) : (
-                <span className="text-ink-600">Niet in de mailinglijst.</span>
+                <span className="font-medium text-flare-800">Kenteken staat niet in de mailinglijst van {booking.dealer.name}. Controleer deze boeking.</span>
               )}
             </p>
           )}

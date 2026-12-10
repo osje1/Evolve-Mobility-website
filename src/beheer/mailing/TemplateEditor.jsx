@@ -14,7 +14,8 @@ const VARIABLE_HELP = {
   naam: 'voor en achternaam',
   kenteken: 'kenteken',
   merk: 'merk',
-  model: 'model volgens de RDW',
+  model: 'model volgens de RDW, of zoals u het bij de klant heeft aangepast',
+  auto: 'merk en model samen, bijvoorbeeld Mercedes-Benz C 300 E (alleen het merk als het model onbekend is)',
   dealer: 'naam van de dealer',
   link: 'de klantlink van de dealer',
 }

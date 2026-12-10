@@ -65,6 +65,21 @@ describe('checkTemplate', () => {
   })
 })
 
+describe('the car in the invitation', () => {
+  it('fills {{auto}} with brand and model, or only the brand when the model is unknown', () => {
+    expect(templateValues({ brand: 'Mercedes-Benz', model: 'C 300 E' }).auto).toBe('Mercedes-Benz C 300 E')
+    expect(templateValues({ brand: 'Mercedes-Benz', model: '' }).auto).toBe('Mercedes-Benz')
+    expect(templateValues({ brand: 'Cupra', model: null }).auto).toBe('Cupra')
+  })
+
+  it('opens the invitation with a congratulation on the new car', () => {
+    const invitation = DEFAULT_TEMPLATES.find((template) => template.step === 'uitnodiging')
+    expect(invitation.body).toContain('Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe {{auto}}.')
+    const rendered = renderTemplate(invitation, templateValues({ firstName: 'Wim', brand: 'Mercedes-Benz', model: 'C300e' }))
+    expect(JSON.stringify(rendered.blocks)).toContain('Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe Mercedes-Benz C300e.')
+  })
+})
+
 describe('parseBody and renderTemplate', () => {
   it('turns empty lines, "## " and "• " into paragraphs, subheadings and lists', () => {
     expect(parseBody('Regel 1\nRegel 2\n\n## Kop\n• Een\n• Twee\nNa de lijst')).toEqual([

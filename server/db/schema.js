@@ -270,6 +270,8 @@ export const mailingCustomers = pgTable(
     // handmatig, afgemeld, klacht, onbruikbaar. Null while the series may continue.
     stopReason: text('gestopt_reden'),
     stoppedAt: timestamp('gestopt_op', { withTimezone: true }),
+    // Set when removed from the list: shown under "Recent verwijderd" and removed for good after 30 days.
+    deletedAt: timestamp('verwijderd_op', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
   },

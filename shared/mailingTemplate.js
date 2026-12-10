@@ -7,7 +7,7 @@
 // - lines that start with "• " form a bulleted list
 // No HTML: everything is escaped when the mail is built.
 
-export const TEMPLATE_VARIABLES = Object.freeze(['aanhef', 'voornaam', 'achternaam', 'naam', 'kenteken', 'merk', 'model', 'dealer', 'link'])
+export const TEMPLATE_VARIABLES = Object.freeze(['aanhef', 'voornaam', 'achternaam', 'naam', 'kenteken', 'merk', 'model', 'auto', 'dealer', 'link'])
 
 export const TEMPLATE_LIMITS = Object.freeze({ subject: 200, body: 10000, buttonText: 60 })
 
@@ -70,6 +70,8 @@ export function templateValues({ firstName, lastName, licensePlate, brand, model
     kenteken: String(licensePlate ?? ''),
     merk: String(brand ?? ''),
     model: String(model ?? ''),
+    // Brand and model together ("Mercedes-Benz C 300 E"), only the brand when the model is unknown.
+    auto: [String(brand ?? '').trim(), String(model ?? '').trim()].filter(Boolean).join(' '),
     dealer: String(dealer ?? ''),
     link: String(link ?? ''),
   }

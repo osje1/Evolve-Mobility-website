@@ -105,7 +105,7 @@ async function claimBatch(db, { now, skipIds, retriedIds }) {
       select k.id, k.volgende_stap, k.laatste_stap, k.laatste_verzending_op, k.volgende_verzending_op, k.email_hash
       from mailing_klanten k
       join dealers d on d.id = k.dealer_id
-      where k.volgende_stap is not null and k.gestopt_reden is null and k.volgende_verzending_op <= ${now}
+      where k.volgende_stap is not null and k.gestopt_reden is null and k.verwijderd_op is null and k.volgende_verzending_op <= ${now}
         and d.actief ${skip}
         and not exists (select 1 from mailing_verzendingen v where v.klant_id = k.id and v.stap = k.volgende_stap
           and v.status in ('bezig', 'verzonden', 'onbekend'))
@@ -187,13 +187,13 @@ async function claimBatch(db, { now, skipIds, retriedIds }) {
 // The state of the customer right before sending. Returns null when the mail may go, or the reason it may not.
 async function recheck(db, send) {
   const { rows } = await db.execute(sql`
-    select s.gepauzeerd, k.gestopt_reden, k.volgende_stap,
+    select s.gepauzeerd, k.gestopt_reden, k.volgende_stap, k.verwijderd_op,
       exists (select 1 from mailing_afmeldingen a where a.email_hash = k.email_hash) as afgemeld,
       (${bookedByPlate('k')} or ${bookedByEmail('k')}) as ingepland
     from mailing_klanten k cross join mailing_instellingen s
     where k.id = ${send.klant_id} and s.id = 1`)
   const state = rows[0]
-  if (!state) return 'verwijderd'
+  if (!state || state.verwijderd_op) return 'verwijderd'
   if (state.gepauzeerd) return 'gepauzeerd'
   if (state.afgemeld) return 'afgemeld'
   if (state.gestopt_reden) return 'gestopt'

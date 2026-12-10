@@ -1,0 +1,1 @@
+ALTER TABLE "mailing_klanten" ADD COLUMN "verwijderd_op" timestamp with time zone;

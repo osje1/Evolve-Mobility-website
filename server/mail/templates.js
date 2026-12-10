@@ -1,6 +1,6 @@
 // E-mail templates: simple table based HTML in the house style (black header with logo, flare accent),
 // readable on mobile, plus a plain text version. Every value from the database is escaped.
-import { CONTACT_EMAIL, MAIL_LOGO_URL, TRAINING_DURATION_LABEL } from '../../shared/config.js'
+import { BOOKING_STATUS, CONTACT_EMAIL, MAIL_LOGO_URL, TRAINING_DURATION_LABEL } from '../../shared/config.js'
 import { formatDateLong, formatDateNumeric } from '../../shared/time.js'
 import { formatSlot } from '../../shared/slots.js'
 import { formatLicensePlate, formatMobile } from '../../shared/validation.js'
@@ -160,6 +160,9 @@ function fullName(booking) {
 // The booking is checked against the dealer's list afterwards; only a problem leads to another mail.
 const KENTEKEN_CHECK = 'Wij controleren uw kenteken nog bij de dealer. Klopt er iets niet, dan hoort u van ons. Anders hoeft u niets te doen.'
 
+// Approved bookings (for example a plate from the dealer's mailing list) need no check, so no check sentence.
+const needsCheck = (booking) => booking.status !== BOOKING_STATUS.APPROVED
+
 const SIGNATURE_HTML = p('Met vriendelijke groet,<br>Oscar<br>Evolve Mobility')
 const SIGNATURE_TEXT = 'Met vriendelijke groet,\nOscar\nEvolve Mobility'
 
@@ -185,7 +188,7 @@ export function customerConfirmationMail(booking, location) {
         ['Kenteken', escapeHtml(plate)],
       ]),
       p('Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. We nemen rustig de functies en instellingen door die voor u belangrijk zijn.'),
-      p(KENTEKEN_CHECK),
+      needsCheck(booking) ? p(KENTEKEN_CHECK) : '',
       p(`Wilt u iets wijzigen? Reageer dan op deze e-mail of mail naar ${link(`mailto:${CONTACT_EMAIL}`, CONTACT_EMAIL)}. Verandert er aan onze kant iets, dan bellen of appen wij u op ${escapeHtml(mobile)}.`),
       p('In de bijlage vindt u de afspraak als agendabestand.'),
       SIGNATURE_HTML,
@@ -203,8 +206,7 @@ export function customerConfirmationMail(booking, location) {
     '',
     'Tijdens de training krijgt u persoonlijke uitleg in uw eigen auto. We nemen rustig de functies en instellingen door die voor u belangrijk zijn.',
     '',
-    KENTEKEN_CHECK,
-    '',
+    ...(needsCheck(booking) ? [KENTEKEN_CHECK, ''] : []),
     `Wilt u iets wijzigen? Reageer dan op deze e-mail of mail naar ${CONTACT_EMAIL}. Verandert er aan onze kant iets, dan bellen of appen wij u op ${mobile}.`,
     '',
     'In de bijlage vindt u de afspraak als agendabestand.',
@@ -226,8 +228,13 @@ function rdwLine(booking) {
 export function adminNotificationMail(booking, location, { dealerName, brandName, dashboardUrl }) {
   const plate = formatLicensePlate(booking.licensePlate)
   const vehicle = rdwLine(booking)
-  const subject = `Nieuwe reservering te controleren: ${plate}, ${formatDateNumeric(booking.date)}`
+  // A booking approved at creation has a plate from the dealer's mailing list.
+  const autoApproved = booking.status === BOOKING_STATUS.APPROVED
+  const title = autoApproved ? 'Nieuwe reservering (automatisch goedgekeurd)' : 'Nieuwe reservering te controleren'
+  const subject = `${title}: ${plate}, ${formatDateNumeric(booking.date)}`
+  const listNote = `Kenteken staat in de mailinglijst van ${dealerName}.`
   const rows = [
+    ...(autoApproved ? [['Status', escapeHtml(listNote)]] : []),
     ['Kenteken', `<strong>${escapeHtml(plate)}</strong>`],
     ['Auto (RDW)', escapeHtml(vehicle)],
     ['Naam', escapeHtml(fullName(booking))],
@@ -245,11 +252,12 @@ export function adminNotificationMail(booking, location, { dealerName, brandName
   const html = layout({
     title: subject,
     preheader: `${plate}, ${fullName(booking)}, ${dealerName}`,
-    content: [heading('Nieuwe reservering te controleren'), detailsTable(rows), button(dashboardUrl, 'Bekijk in het dashboard')].join('\n'),
+    content: [heading(title), detailsTable(rows), button(dashboardUrl, 'Bekijk in het dashboard')].join('\n'),
   })
   const text = [
-    'Nieuwe reservering te controleren',
+    title,
     '',
+    ...(autoApproved ? [`Status: ${listNote}`] : []),
     `Kenteken: ${plate}`,
     `Auto (RDW): ${vehicle}`,
     `Naam: ${fullName(booking)}`,

@@ -1,5 +1,5 @@
 // Customer side: everything is scoped to the dealer that belongs to the access code.
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 import { availabilityDays, bookingEvents, bookings, brands, dealerBrands, dealers, locations } from '../db/schema.js'
 import { codesEqual, hashAccessCode, isWellFormedAccessCode } from '../lib/accessCode.js'
 import { availableSlots, bookingWindow, findSlot, isDateInWindow } from '../../shared/slots.js'
@@ -138,6 +138,12 @@ export async function getDay(db, dealer, date, now) {
 const SLOT_TAKEN_MESSAGE = 'Dit tijdstip is zojuist door iemand anders gereserveerd. Kies een ander tijdstip.'
 const DAY_UNAVAILABLE_MESSAGE = 'Deze datum is niet meer beschikbaar. Kies een andere datum.'
 
+// Whether the plate is on the dealer's mailing list (customers under "Recent verwijderd" do not count).
+async function plateInMailingList(tx, dealerId, plate) {
+  const { rows } = await tx.execute(sql`select 1 from mailing_klanten where dealer_id = ${dealerId} and kenteken = ${plate} and verwijderd_op is null limit 1`)
+  return rows.length > 0
+}
+
 // Creates a booking for a validated request. Throws BookingError for business rule failures.
 export async function createBooking(db, dealer, input, now) {
   const brandList = await activeBrandsForDealer(db, dealer.id)
@@ -171,6 +177,10 @@ export async function createBooking(db, dealer, input, now) {
         throw new BookingError(409, 'slot_taken', SLOT_TAKEN_MESSAGE)
       }
 
+      // The plate comes from the dealer's own list: no need to check it, so the booking is approved at once.
+      // Any other plate waits under "Te controleren".
+      const inList = await plateInMailingList(tx, dealer.id, input.licensePlate)
+
       const [booking] = await tx
         .insert(bookings)
         .values({
@@ -180,7 +190,8 @@ export async function createBooking(db, dealer, input, now) {
           locationId: day.locationId,
           dealerId: dealer.id,
           brandId,
-          status: BOOKING_STATUS.PENDING,
+          status: inList ? BOOKING_STATUS.APPROVED : BOOKING_STATUS.PENDING,
+          checkedAt: inList ? now : null,
           firstName: input.firstName,
           lastName: input.lastName,
           street: input.street,
@@ -195,6 +206,14 @@ export async function createBooking(db, dealer, input, now) {
         .returning({ id: bookings.id })
 
       await tx.insert(bookingEvents).values({ bookingId: booking.id, actor: 'klant', type: 'aangemaakt' })
+      if (inList) {
+        await tx.insert(bookingEvents).values({
+          bookingId: booking.id,
+          actor: 'systeem',
+          type: 'goedgekeurd',
+          details: { van: BOOKING_STATUS.PENDING, reden: 'kenteken_in_mailinglijst' },
+        })
+      }
 
       return {
         id: booking.id,
@@ -204,6 +223,8 @@ export async function createBooking(db, dealer, input, now) {
         location: publicLocation(day),
         licensePlate: input.licensePlate,
         email: input.email,
+        // True when the plate is on the dealer's mailing list: no check needed.
+        approved: inList,
       }
     })
   } catch (error) {

@@ -126,7 +126,7 @@ export async function queueInvitations(db, selection, now) {
     .where(
       and(
         inArray(mailingCustomers.id, preview.eligibleIds),
-        sql`${mailingCustomers.nextStep} is null and ${mailingCustomers.lastStep} is null and ${mailingCustomers.stopReason} is null`,
+        sql`${mailingCustomers.nextStep} is null and ${mailingCustomers.lastStep} is null and ${mailingCustomers.stopReason} is null and ${mailingCustomers.deletedAt} is null`,
       ),
     )
     .returning({ id: mailingCustomers.id })

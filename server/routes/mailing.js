@@ -12,16 +12,21 @@ import { isProduction, processingAllowed } from '../mailing/delivery.js'
 import {
   createCustomer,
   deleteCustomer,
+  deleteCustomers,
+  deletedCount,
   deleteList,
   exportCustomersCsv,
   getCustomer,
   importCustomers,
   listCustomers,
+  listDeletedCustomers,
   listNames,
   previewImport,
+  purgeDeletedCustomers,
   rdwForPlates,
   readCustomerFilters,
   refreshRdw,
+  restoreCustomers,
   resumeCustomer,
   statusCounts,
   stopCustomer,
@@ -36,6 +41,7 @@ import { unsubscribeByToken, unsubscribeStatus } from '../mailing/unsubscribe.js
 import { handleWebhookEvent, verifyWebhook } from '../mailing/webhook.js'
 import {
   customerSchema,
+  idsSchema,
   importPreviewSchema,
   importSchema,
   listNameSchema,
@@ -101,8 +107,10 @@ const re = (path) => new RegExp(`^${P}${path}$`)
 export const mailingAdminRoutes = [
   route('GET', re('\\/overzicht'), async ({ db, ctx }) => {
     const settings = await loadSettings(db)
+    await purgeDeletedCustomers(db, ctx.now())
     return json(200, {
       counts: await statusCounts(db),
+      deletedCount: await deletedCount(db),
       paused: settings.paused,
       dailyLimit: settings.dailyLimit,
       usedToday: await sentToday(db, todayInAmsterdam(ctx.now())),
@@ -123,7 +131,10 @@ export const mailingAdminRoutes = [
   route('PUT', re('\\/klanten\\/(\\d+)'), async ({ db, request, params: [id], ctx }) =>
     orNotFound(await updateCustomer(db, toId(id), await parse(customerSchema, request), ctx.now())),
   ),
-  route('DELETE', re('\\/klanten\\/(\\d+)'), async ({ db, params: [id] }) => ((await deleteCustomer(db, toId(id))) ? json(200, { deleted: true }) : notFound())),
+  route('DELETE', re('\\/klanten\\/(\\d+)'), async ({ db, params: [id], ctx }) => ((await deleteCustomer(db, toId(id), ctx.now())) ? json(200, { deleted: true }) : notFound())),
+  route('POST', re('\\/klanten\\/verwijderen'), async ({ db, request, ctx }) => json(200, await deleteCustomers(db, (await parse(idsSchema, request)).ids, ctx.now()))),
+  route('GET', re('\\/verwijderd'), async ({ db, ctx }) => json(200, await listDeletedCustomers(db, ctx.now()))),
+  route('POST', re('\\/verwijderd\\/terugzetten'), async ({ db, request, ctx }) => json(200, await restoreCustomers(db, (await parse(idsSchema, request)).ids, ctx.now()))),
   route('POST', re('\\/klanten\\/(\\d+)\\/stoppen'), async ({ db, params: [id], ctx }) => orNotFound(await stopCustomer(db, toId(id), ctx.now()))),
   route('POST', re('\\/klanten\\/(\\d+)\\/hervatten'), async ({ db, params: [id], ctx }) => orNotFound(await resumeCustomer(db, toId(id), ctx.now()))),
   route('POST', re('\\/klanten\\/(\\d+)\\/rdw'), async ({ db, params: [id], ctx }) => orNotFound(await refreshRdw(db, toId(id), ctx.now()))),
@@ -211,7 +222,8 @@ export const mailingPublicRoutes = [
   // Vercel Cron (once a day on Hobby). Refused without CRON_SECRET or with a wrong one.
   route('GET', /^\/api\/mailing\/cron$/, async ({ db, request, ctx }) => {
     if (!bearerMatches(request, process.env.CRON_SECRET)) return json(401, { error: 'unauthorized', message: 'Niet toegestaan.' })
-    return json(200, await processDueMailings(db, { now: ctx.now(), budgetMs: BUDGET_CRON_MS, trigger: 'cron' }))
+    const purged = await purgeDeletedCustomers(db, ctx.now())
+    return json(200, { ...(await processDueMailings(db, { now: ctx.now(), budgetMs: BUDGET_CRON_MS, trigger: 'cron' })), purged: purged.count })
   }),
   route('POST', /^\/api\/mailing\/webhook\/resend$/, async ({ db, request, ctx }) => {
     const body = await request.text()

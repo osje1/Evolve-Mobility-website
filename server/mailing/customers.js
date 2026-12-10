@@ -9,7 +9,7 @@ import { nextStepAfter, planSendAt } from '../../shared/mailingSchedule.js'
 import { FUEL_LABELS } from '../../shared/vehicle.js'
 import { formatLicensePlate, isValidLicensePlate, normalizeLicensePlate } from '../../shared/validation.js'
 import { MAILING_STATUS_LABELS, MAILING_STEP_LABELS } from '../../shared/config.js'
-import { formatInstant } from '../../shared/time.js'
+import { formatInstant, todayInAmsterdam } from '../../shared/time.js'
 import { toCsv } from '../lib/csv.js'
 import { emailHash, normalizeMailingEmail } from './crypto.js'
 import { bookedBySql, loadSettings, MailingError, statusSql } from './common.js'
@@ -20,6 +20,7 @@ const SORTS = {
   laatste_mail: sql`k.laatste_verzending_op desc nulls last, k.id desc`,
   volgende_mail: sql`k.volgende_verzending_op asc nulls last, k.id`,
   status: sql`status, k.id`,
+  verwijderd: sql`k.verwijderd_op desc, k.id desc`,
 }
 
 export const LIST_LIMIT = 2000
@@ -30,8 +31,12 @@ export function readCustomerFilters(url) {
   return { dealer: get('dealer'), merk: get('merk'), status: get('status'), lijst: get('lijst'), zoek: get('zoek'), sort: get('sort') }
 }
 
+// Customers under "Recent verwijderd" are kept for 30 days, then removed for good.
+export const DELETED_RETENTION_DAYS = 30
+
+// filters.deleted: true lists only removed customers ("Recent verwijderd"); otherwise they never count.
 function whereClause(filters) {
-  const parts = [sql`true`]
+  const parts = [filters.deleted ? sql`k.verwijderd_op is not null` : sql`k.verwijderd_op is null`]
   const dealerId = Number(filters.dealer)
   if (Number.isInteger(dealerId) && dealerId > 0) parts.push(sql`k.dealer_id = ${dealerId}`)
   const brandId = Number(filters.merk)
@@ -45,6 +50,7 @@ function whereClause(filters) {
     parts.push(sql`(coalesce(k.voornaam, '') || ' ' || coalesce(k.achternaam, '') ilike ${like} or k.email ilike ${like}
       ${plate ? sql`or k.kenteken like ${`%${plate}%`}` : sql``})`)
   }
+  if (filters.anyState) parts.shift()
   return sql.join(parts, sql` and `)
 }
 
@@ -97,11 +103,12 @@ export function toCustomer(row) {
     lastSentAt: row.laatste_verzending_op,
     stopReason: row.gestopt_reden,
     createdAt: row.aangemaakt_op,
+    deletedAt: row.verwijderd_op ?? null,
   }
 }
 
 export async function listNames(db) {
-  const { rows } = await db.execute(sql`select lijst, count(*)::int as aantal from mailing_klanten group by lijst order by lijst`)
+  const { rows } = await db.execute(sql`select lijst, count(*)::int as aantal from mailing_klanten where verwijderd_op is null group by lijst order by lijst`)
   return rows.map((row) => ({ name: row.lijst, count: row.aantal }))
 }
 
@@ -117,14 +124,14 @@ export async function customerIdsForFilters(db, filters) {
 
 // Counts per status, for the top of the Mailing page.
 export async function statusCounts(db) {
-  const { rows } = await db.execute(sql`select status, count(*)::int as aantal from (select ${statusSql('k')} as status from mailing_klanten k) s group by status`)
+  const { rows } = await db.execute(sql`select status, count(*)::int as aantal from (select ${statusSql('k')} as status from mailing_klanten k where k.verwijderd_op is null) s group by status`)
   const counts = Object.fromEntries(Object.keys(MAILING_STATUS_LABELS).map((status) => [status, 0]))
   for (const row of rows) counts[row.status] = row.aantal
   return counts
 }
 
 export async function getCustomer(db, id) {
-  const { rows } = await queryCustomers(db, { ids: [id] }, { limit: 1 })
+  const { rows } = await queryCustomers(db, { ids: [id], anyState: true }, { limit: 1 })
   if (!rows[0]) return null
   const sends = await db
     .select({
@@ -229,9 +236,15 @@ export async function createCustomer(db, input, now) {
     throw new MailingError(409, 'afgemeld', 'Dit e-mailadres heeft zich afgemeld en kan niet worden toegevoegd.', { fields: { email: 'Dit adres heeft zich afgemeld.' } })
   }
   const [existing] = await db
-    .select({ id: mailingCustomers.id })
+    .select({ id: mailingCustomers.id, deletedAt: mailingCustomers.deletedAt })
     .from(mailingCustomers)
     .where(and(eq(mailingCustomers.dealerId, input.dealerId), eq(mailingCustomers.licensePlate, input.kenteken)))
+  if (existing?.deletedAt) {
+    throw new MailingError(409, 'dubbel', `Kenteken ${formatLicensePlate(input.kenteken)}: ${DELETED_DUPLICATE}`, {
+      fields: { kenteken: DELETED_DUPLICATE },
+      existingId: existing.id,
+    })
+  }
   if (existing) {
     throw new MailingError(409, 'dubbel', `Kenteken ${formatLicensePlate(input.kenteken)} staat al in de lijst van deze dealer.`, {
       fields: { kenteken: 'Dit kenteken staat al in de lijst van deze dealer.' },
@@ -265,12 +278,13 @@ export async function updateCustomer(db, id, input, now) {
   if (!current) return null
   await assertDealerAndBrand(db, input.dealerId, input.merkId)
   const [clash] = await db
-    .select({ id: mailingCustomers.id })
+    .select({ id: mailingCustomers.id, deletedAt: mailingCustomers.deletedAt })
     .from(mailingCustomers)
     .where(and(eq(mailingCustomers.dealerId, input.dealerId), eq(mailingCustomers.licensePlate, input.kenteken), sql`${mailingCustomers.id} <> ${id}`))
   if (clash) {
-    throw new MailingError(409, 'dubbel', `Kenteken ${formatLicensePlate(input.kenteken)} staat al in de lijst van deze dealer.`, {
-      fields: { kenteken: 'Dit kenteken staat al in de lijst van deze dealer.' },
+    const text = clash.deletedAt ? DELETED_DUPLICATE : 'Dit kenteken staat al in de lijst van deze dealer.'
+    throw new MailingError(409, 'dubbel', clash.deletedAt ? `Kenteken ${formatLicensePlate(input.kenteken)}: ${DELETED_DUPLICATE}` : `Kenteken ${formatLicensePlate(input.kenteken)} staat al in de lijst van deze dealer.`, {
+      fields: { kenteken: text },
     })
   }
   const hash = emailHash(input.email)
@@ -309,9 +323,65 @@ export async function refreshRdw(db, id, now) {
   return getCustomer(db, id)
 }
 
-export async function deleteCustomer(db, id) {
-  const rows = await db.delete(mailingCustomers).where(eq(mailingCustomers.id, id)).returning({ id: mailingCustomers.id })
-  return rows.length > 0
+const DELETED_DUPLICATE = 'Dit kenteken staat in Recent verwijderd. Zet de klant daar terug.'
+
+// Moves customers to "Recent verwijderd". No mail goes out to them; their series stays as it was, so
+// putting them back continues where they were.
+export async function deleteCustomers(db, ids, now) {
+  if (ids.length === 0) return { count: 0 }
+  const rows = await db
+    .update(mailingCustomers)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(and(inArray(mailingCustomers.id, ids), sql`${mailingCustomers.deletedAt} is null`))
+    .returning({ id: mailingCustomers.id })
+  return { count: rows.length }
+}
+
+export async function deleteCustomer(db, id, now) {
+  const [row] = await db.select({ id: mailingCustomers.id }).from(mailingCustomers).where(eq(mailingCustomers.id, id))
+  if (!row) return false
+  await deleteCustomers(db, [id], now)
+  return true
+}
+
+export async function restoreCustomers(db, ids, now) {
+  if (ids.length === 0) return { count: 0 }
+  const rows = await db
+    .update(mailingCustomers)
+    .set({ deletedAt: null, updatedAt: now })
+    .where(and(inArray(mailingCustomers.id, ids), sql`${mailingCustomers.deletedAt} is not null`))
+    .returning({ id: mailingCustomers.id })
+  return { count: rows.length }
+}
+
+// Removes customers for good once they have been under "Recent verwijderd" for 30 days (their log goes
+// with them). Runs with the daily cron and whenever the Mailing page or Recent verwijderd is opened.
+export async function purgeDeletedCustomers(db, now) {
+  const cutoff = new Date(now.getTime() - DELETED_RETENTION_DAYS * 86400000)
+  const rows = await db
+    .delete(mailingCustomers)
+    .where(sql`${mailingCustomers.deletedAt} is not null and ${mailingCustomers.deletedAt} <= ${cutoff}`)
+    .returning({ id: mailingCustomers.id })
+  return { count: rows.length }
+}
+
+export async function listDeletedCustomers(db, now) {
+  await purgeDeletedCustomers(db, now)
+  const { rows } = await queryCustomers(db, { deleted: true, sort: 'verwijderd' })
+  return {
+    customers: rows.map((row) => {
+      const customer = toCustomer(row)
+      const deletedAt = new Date(row.verwijderd_op)
+      const purgeAt = new Date(deletedAt.getTime() + DELETED_RETENTION_DAYS * 86400000)
+      // Calendar dates in Amsterdam, for display.
+      return { ...customer, deletedAt, purgeAt, deletedOn: todayInAmsterdam(deletedAt), purgeOn: todayInAmsterdam(purgeAt) }
+    }),
+  }
+}
+
+export async function deletedCount(db) {
+  const { rows } = await db.execute(sql`select count(*)::int as aantal from mailing_klanten where verwijderd_op is not null`)
+  return rows[0]?.aantal ?? 0
 }
 
 export async function deleteList(db, list) {
@@ -365,10 +435,11 @@ export async function resumeCustomer(db, id, now) {
 export async function previewImport(db, { text, dealerId }) {
   const parsed = parseImportText(text)
   const existing = await db
-    .select({ plate: mailingCustomers.licensePlate, email: mailingCustomers.email })
+    .select({ plate: mailingCustomers.licensePlate, email: mailingCustomers.email, deletedAt: mailingCustomers.deletedAt })
     .from(mailingCustomers)
     .where(eq(mailingCustomers.dealerId, dealerId))
-  const existingPlates = new Set(existing.map((row) => row.plate))
+  const existingPlates = new Set(existing.filter((row) => !row.deletedAt).map((row) => row.plate))
+  const deletedPlates = new Set(existing.filter((row) => row.deletedAt).map((row) => row.plate))
   const existingEmails = new Map()
   for (const row of existing) existingEmails.set(row.email, [...(existingEmails.get(row.email) ?? []), row.plate])
   const hashes = []
@@ -407,6 +478,9 @@ export async function previewImport(db, { text, dealerId }) {
     } else if (existingPlates.has(row.licensePlate)) {
       row.state = 'dubbel'
       row.errors.push('Kenteken staat al in de lijst van deze dealer.')
+    } else if (deletedPlates.has(row.licensePlate)) {
+      row.state = 'dubbel'
+      row.errors.push(DELETED_DUPLICATE)
     } else if (seenPlates.has(row.licensePlate)) {
       row.state = 'dubbel'
       row.errors.push(`Kenteken staat ook op regel ${seenPlates.get(row.licensePlate)}.`)

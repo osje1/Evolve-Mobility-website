@@ -58,6 +58,10 @@ export const customerSchema = z.object({
   rdw: rdwSchema,
 })
 
+export const idsSchema = z.object({
+  ids: z.array(z.coerce.number().int().positive()).min(1, 'Selecteer eerst klanten.').max(5000),
+})
+
 export const plateListSchema = z.object({
   kentekens: z.array(z.string().max(20)).min(1).max(10, 'Maximaal 10 kentekens tegelijk.'),
 })

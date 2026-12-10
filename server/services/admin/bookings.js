@@ -118,10 +118,10 @@ export async function pendingReview(db) {
     rows.map((row) => row.booking.id),
   )
   const items = rows.map((row) => toAdminBooking(row, failed))
-  // Display only: whether the booking is on the dealer's mailing list. Never approves or rejects anything.
+  // Whether the plate is on the dealer's mailing list (display only here).
   const matches = await mailingMatches(
     db,
-    items.map((item) => ({ id: item.id, dealerId: item.dealer.id, licensePlate: item.licensePlate, email: item.email, firstName: item.firstName, lastName: item.lastName })),
+    items.map((item) => ({ id: item.id, dealerId: item.dealer.id, licensePlate: item.licensePlate })),
   )
   const groups = []
   for (const item of items) {

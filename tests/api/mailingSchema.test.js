@@ -79,6 +79,14 @@ describe('mailing defaults (seed)', () => {
     }
   })
 
+  it('replaces the old opening sentence in saved templates, also in own brand texts', async () => {
+    const cupra = await createBrand(db, 'Eigen merk')
+    await db.insert(mailingTemplates).values({ ...DEFAULT_TEMPLATES[0], brandId: cupra.id, body: 'Beste {{aanhef}},\n\nU heeft gekozen voor een elektrische {{merk}}. Eigen zin.' })
+    await ensureMailingDefaults(db)
+    const [own] = (await db.select().from(mailingTemplates)).filter((row) => row.brandId === cupra.id)
+    expect(own.body).toBe('Beste {{aanhef}},\n\nNamens Evolve Mobility van harte gefeliciteerd met uw nieuwe {{auto}}. Eigen zin.')
+  })
+
   it('drops the brackets around the old placeholder in saved templates and leaves other text alone', async () => {
     const old = '[Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.]'
     await db.insert(mailingTemplates).values({ ...DEFAULT_TEMPLATES[0], brandId: null, body: `Eigen tekst.\n\n${old}\n\n[nog invullen]` })

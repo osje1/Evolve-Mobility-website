@@ -11,6 +11,7 @@ const TemplatesTab = lazy(() => import('./TemplatesTab.jsx'))
 const TemplateEditor = lazy(() => import('./TemplateEditor.jsx'))
 const SettingsTab = lazy(() => import('./SettingsTab.jsx'))
 const LogTab = lazy(() => import('./LogTab.jsx'))
+const DeletedTab = lazy(() => import('./DeletedTab.jsx'))
 
 const TABS = [
   { to: '/beheer/mailing', label: 'Klanten', end: true },
@@ -117,6 +118,7 @@ function MailingPage() {
                 <Route path="templates/:brand/:step" element={<TemplateEditor />} />
                 <Route path="instellingen" element={<SettingsTab onChange={overview.reload} />} />
                 <Route path="log" element={<LogTab />} />
+                <Route path="verwijderd" element={<DeletedTab onChange={overview.reload} />} />
                 <Route path="*" element={<p className="text-ink-700">Pagina niet gevonden.</p>} />
               </Routes>
             </Suspense>

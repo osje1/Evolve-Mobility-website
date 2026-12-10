@@ -7,6 +7,7 @@ test.skip(!process.env.SCREENSHOTS, 'Screenshots only on request')
 
 test('mailing screens and mails', async ({ page, db, consoleGuard }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop')
+  test.setTimeout(180000)
   consoleGuard.allow(/status of 40[14]/)
   const cupra = await createBrand(db, 'Cupra')
   await createBrand(db, 'Volkswagen')
@@ -16,6 +17,7 @@ test('mailing screens and mails', async ({ page, db, consoleGuard }, testInfo) =
   for (const [firstName, lastName, licensePlate] of names) {
     await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName, lastName, email: `${lastName.replace(/\W/g, '')}@voorbeeld.nl`, licensePlate, list: 'December', rdwStatus: 'gevonden', rdwBrand: 'CUPRA', rdwModel: 'BORN', rdwFuel: 'elektrisch', rdwElectric: true, rdwRegisteredOn: '2026-11-12' })
   }
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Kees', lastName: 'Verwijderd', email: 'kees@voorbeeld.nl', licensePlate: 'CU999P', deletedAt: new Date() })
   await loginAsAdmin(page, '/beheer/mailing')
   const known = new Set((await readMails()).map((mail) => mail.id))
   await page.getByRole('checkbox', { name: /Selecteer Anna/ }).check()
@@ -24,6 +26,7 @@ test('mailing screens and mails', async ({ page, db, consoleGuard }, testInfo) =
   await expect(page.getByText('1 uitnodiging in de wachtrij gezet.')).toBeVisible()
   const pages = {
     klanten: '/beheer/mailing',
+    verwijderd: '/beheer/mailing/verwijderd',
     templates: '/beheer/mailing/templates',
     editor: `/beheer/mailing/templates/standaard/uitnodiging`,
     instellingen: '/beheer/mailing/instellingen',
@@ -46,6 +49,11 @@ test('mailing screens and mails', async ({ page, db, consoleGuard }, testInfo) =
     await form.getByLabel('Kenteken').fill('cu123p')
     await expect(form.getByLabel('Model')).toHaveValue('Born')
     await page.screenshot({ path: `screenshots/mailing-klant-toevoegen-${width}.png`, fullPage: true })
+    await page.goto('/beheer/mailing')
+    await page.getByRole('checkbox', { name: /Selecteer Christiaan/ }).check()
+    await page.screenshot({ path: `screenshots/mailing-selectie-${width}.png` })
+    await page.getByRole('button', { name: 'Verwijderen' }).click()
+    await page.screenshot({ path: `screenshots/mailing-verwijderen-${width}.png` })
     await page.goto('/beheer/mailing')
     await page.getByLabel(/Alles in deze filter selecteren/).check()
     await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()

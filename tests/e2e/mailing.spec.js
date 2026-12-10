@@ -352,7 +352,7 @@ test('removing a list on the Opruimen page, after confirmation', async ({ page, 
   expect((await db.select().from(mailingCustomers)).map((row) => row.list)).toEqual(['Januari'])
 })
 
-test('a booking through the real customer page stops the series and shows in Te controleren', async ({ page, db, browser }) => {
+test('a booking through the real customer page: a plate from the list is approved at once and stops the series, another plate waits in Te controleren', async ({ page, db, browser }) => {
   const { cupra, dealer, code, location } = await arrange(db)
   await makeMailingTemplatesSendable(db)
   const date = futureDate(6)
@@ -374,12 +374,64 @@ test('a booking through the real customer page stops the series and shows in Te 
   await customerPage.getByLabel(/Ik ga akkoord met de/).check()
   await customerPage.getByRole('button', { name: 'Afspraak reserveren' }).click()
   await expect(customerPage.getByRole('heading', { name: 'Uw afspraak is gereserveerd' })).toBeVisible()
+  // The plate is on the dealer's list: no check, so no check sentence.
+  await expect(customerPage.getByText('Wij controleren uw kenteken')).toHaveCount(0)
+
+  // A second booking with a plate that is not on the list.
+  await customerPage.goto(`/datuminplannen/${code}`)
+  await selectDate(customerPage, date)
+  await customerPage.getByRole('button', { name: '10:15 tot 11:30' }).click()
+  await fillDetails(customerPage, { 'E-mailadres': 'derde@voorbeeld.nl', 'Kenteken van uw nieuwe auto': 'zz111z' })
+  await customerPage.getByLabel(/Ik ga akkoord met de/).check()
+  await customerPage.getByRole('button', { name: 'Afspraak reserveren' }).click()
+  await expect(customerPage.getByText('Wij controleren uw kenteken nog bij de dealer.')).toBeVisible()
   await customerContext.close()
 
-  await expect.poll(async () => (await db.select().from(schema.bookings)).length).toBe(1)
+  await expect.poll(async () => (await db.select().from(schema.bookings)).map((row) => row.status).sort()).toEqual(['goedgekeurd', 'te_controleren'])
   await page.goto(`/beheer/mailing/klanten/${customer.id}`)
-  await expect(page.getByText('Ingepland', { exact: true })).toBeVisible()
+  // The status badge of the customer (the count tile at the top also says Ingepland).
+  await expect(page.locator('span.rounded-full', { hasText: /^Ingepland$/ })).toBeVisible()
   await expect(page.getByText('Geen, de klant heeft een afspraak ingepland.')).toBeVisible()
   await page.goto('/beheer')
-  await expect(page.getByTestId('mailinglijst')).toHaveText('Staat in lijst: Jan de Vries (December). Naam komt overeen.')
+  await expect(page.getByTestId('mailinglijst')).toHaveCount(1)
+  await expect(page.getByTestId('mailinglijst')).toHaveText(`Kenteken staat niet in de mailinglijst van ${dealer.name}. Controleer deze boeking.`)
+  await expect(page.getByText('ZZ-111-Z')).toBeVisible()
+  await expect(page.getByText('AB-123-C')).toHaveCount(0)
+})
+
+test('removing customers to Recent verwijderd and putting them back; the invitation congratulates on the car', async ({ page, db }) => {
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P', rdwStatus: 'gevonden', rdwBrand: 'CUPRA', rdwModel: 'BORN' })
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Bert', email: 'bert@voorbeeld.nl', licensePlate: 'CU456P' })
+  await loginAsAdmin(page, '/beheer/mailing')
+
+  // The invitation opens with the brand and model of the customer.
+  await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Uitnodiging versturen' })
+  await expect(dialog.getByRole('figure', { name: 'Voorbeeld van de mail' })).toContainText('Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe Cupra Born.')
+  await dialog.getByRole('button', { name: 'Terug' }).click()
+
+  // Remove Anna after confirming.
+  await page.getByRole('button', { name: 'Verwijderen' }).click()
+  const confirm = page.getByRole('dialog', { name: '1 klant verwijderen?' })
+  await expect(confirm).toContainText('30 dagen onder Recent verwijderd')
+  await confirm.getByRole('button', { name: 'Verwijderen' }).click()
+  await expect(page.getByText('1 klant verwijderd. Terugzetten kan 30 dagen onder Recent verwijderd.')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Selecteer Anna Test' })).toHaveCount(0)
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('1')
+
+  // Recent verwijderd: shows when she goes for good, and puts her back.
+  await page.getByRole('link', { name: 'Recent verwijderd (1)' }).click()
+  const deleted = page.getByRole('list', { name: 'Recent verwijderde klanten' })
+  await expect(deleted).toContainText('Anna Test')
+  await expect(deleted).toContainText('Definitief weg op')
+  await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
+  await page.getByRole('button', { name: 'Terugzetten' }).click()
+  await expect(page.getByText('1 klant teruggezet in de lijst.')).toBeVisible()
+  await expect(page.getByText('Er staan geen verwijderde klanten klaar.')).toBeVisible()
+  await page.getByRole('link', { name: 'Terug naar klanten' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Selecteer Anna Test' })).toBeVisible()
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
 })

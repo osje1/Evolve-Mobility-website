@@ -73,7 +73,7 @@ async function exampleValues(db, brandId) {
     .from(mailingCustomers)
     .innerJoin(brands, eq(brands.id, mailingCustomers.brandId))
     .innerJoin(dealers, eq(dealers.id, mailingCustomers.dealerId))
-    .where(brandId === null ? undefined : eq(mailingCustomers.brandId, brandId))
+    .where(brandId === null ? isNull(mailingCustomers.deletedAt) : and(eq(mailingCustomers.brandId, brandId), isNull(mailingCustomers.deletedAt)))
     .orderBy(asc(mailingCustomers.id))
     .limit(1)
   if (customer) {
@@ -91,7 +91,8 @@ async function exampleValues(db, brandId) {
       lastName: 'de Vries',
       licensePlate: 'AB-123-C',
       brand: brand?.name ?? 'Cupra',
-      model: 'Born',
+      // The example model only fits the example brand.
+      model: brand ? '' : 'Born',
       dealer: 'Voorbeelddealer',
       link: `${appBaseUrl()}/datuminplannen/voorbeeld`,
     }),

@@ -116,6 +116,8 @@ describe('booking', () => {
       location: { name: 'Broekhuis Aalsmeer', street: 'Stationsweg 10', postalCode: '1431 AA', city: 'Aalsmeer', directions: 'Meld u bij de receptie.' },
       licensePlate: 'AB123C',
       email: 'delivered@resend.dev',
+      // Not on a mailing list, so the booking waits for a check.
+      approved: false,
     })
 
     const [row] = await db.select().from(bookings)

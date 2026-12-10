@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import { eq } from 'drizzle-orm'
 import { testDb, truncateAll } from '../helpers/db.js'
 import { call, login } from '../helpers/http.js'
-import { createBrand, createDealer, insertBooking } from '../helpers/fixtures.js'
+import { createBrand, createDealer, createMailingCustomer, insertBooking } from '../helpers/fixtures.js'
 import { createApp } from '../../server/app.js'
 import { schema } from '../../server/db/client.js'
 import { memoryOutbox, clearMemoryOutbox } from '../../server/mail/mailer.js'
@@ -161,9 +161,11 @@ describe('customers', () => {
     const edited = await admin('PUT', `/klanten/${id}`, customer({ voornaam: 'Johan', kenteken: 'VW789E', merkId: vw.id }))
     expect(edited.status).toBe(200)
     expect(edited.data.customer).toMatchObject({ firstName: 'Johan', licensePlate: 'VW789E', brand: { name: 'Volkswagen' }, rdw: { brand: 'Volkswagen', model: 'ID.3' } })
+    // Deleting moves the customer to Recent verwijderd (Oscar's choice); removing twice changes nothing.
     expect((await admin('DELETE', `/klanten/${id}`)).status).toBe(200)
-    expect((await admin('GET', `/klanten/${id}`)).status).toBe(404)
-    expect((await admin('DELETE', `/klanten/${id}`)).status).toBe(404)
+    expect((await admin('GET', `/klanten/${id}`)).data.deletedAt).not.toBeNull()
+    expect((await admin('DELETE', `/klanten/${id}`)).status).toBe(200)
+    expect((await admin('DELETE', '/klanten/999999')).status).toBe(404)
   })
 
   it('stops and resumes a series, but never resumes after an unsubscribe', async () => {
@@ -312,3 +314,57 @@ describe('import', () => {
     expect((await admin('POST', '/import/voorbeeld', { dealerId: gomes.dealer.id, tekst: '' })).status).toBe(422)
   })
 })
+
+describe('removing and Recent verwijderd', () => {
+  it('removes customers to Recent verwijderd, out of the list and counts, and puts them back', async () => {
+    const anna = (await admin('POST', '/klanten', customer({ voornaam: 'Anna', email: 'anna@voorbeeld.nl', kenteken: 'CU123P' }))).data.customer
+    const bert = (await admin('POST', '/klanten', customer({ voornaam: 'Bert', email: 'bert@voorbeeld.nl', kenteken: 'CU456P' }))).data.customer
+    const removed = await admin('POST', '/klanten/verwijderen', { ids: [anna.id] })
+    expect(removed.data).toEqual({ count: 1 })
+
+    const list = await admin('GET', '/klanten')
+    expect(list.data.customers.map((item) => item.id)).toEqual([bert.id])
+    const overview = await admin('GET', '/overzicht')
+    expect(overview.data.counts.nieuw).toBe(1)
+    expect(overview.data.deletedCount).toBe(1)
+
+    const deleted = await admin('GET', '/verwijderd')
+    expect(deleted.data.customers).toHaveLength(1)
+    expect(deleted.data.customers[0]).toMatchObject({ id: anna.id, deletedOn: '2027-02-01', purgeOn: '2027-03-03' })
+
+    // The detail page still opens and says so.
+    expect((await admin('GET', `/klanten/${anna.id}`)).data.deletedAt).not.toBeNull()
+
+    // Adding the same plate again points to Recent verwijderd.
+    const again = await admin('POST', '/klanten', customer({ email: 'anna@voorbeeld.nl', kenteken: 'CU123P' }))
+    expect(again.status).toBe(409)
+    expect(again.data.fields.kenteken).toBe('Dit kenteken staat in Recent verwijderd. Zet de klant daar terug.')
+    const preview = await admin('POST', '/import/voorbeeld', { dealerId: gomes.dealer.id, tekst: 'Naam\tE-mail\tKenteken\nAnna\tanna@voorbeeld.nl\tCU-123-P' })
+    expect(preview.data.rows[0]).toMatchObject({ state: 'dubbel', errors: ['Dit kenteken staat in Recent verwijderd. Zet de klant daar terug.'] })
+
+    const restored = await admin('POST', '/verwijderd/terugzetten', { ids: [anna.id] })
+    expect(restored.data).toEqual({ count: 1 })
+    expect((await admin('GET', '/klanten')).data.customers).toHaveLength(2)
+    expect((await admin('GET', '/verwijderd')).data.customers).toHaveLength(0)
+  })
+
+  it('DELETE on one customer also goes to Recent verwijderd, and nothing is sent to removed customers', async () => {
+    const anna = (await admin('POST', '/klanten', customer({ email: 'anna@voorbeeld.nl', kenteken: 'CU123P' }))).data.customer
+    expect((await admin('DELETE', `/klanten/${anna.id}`)).status).toBe(200)
+    const [row] = await db.select().from(mailingCustomers)
+    expect(row.deletedAt).not.toBeNull()
+    const preview = await admin('POST', '/verzenden/voorbeeld', { ids: [anna.id] })
+    expect(preview.data.eligible).toBe(0)
+  })
+
+  it('removes customers for good after 30 days, also without the cron', async () => {
+    const anna = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'anna@voorbeeld.nl', licensePlate: 'CU123P', deletedAt: new Date('2027-01-02T08:59:00Z') })
+    const bert = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'bert@voorbeeld.nl', licensePlate: 'CU456P', deletedAt: new Date('2027-01-03T09:00:00Z') })
+    const deleted = await admin('GET', '/verwijderd')
+    expect(deleted.data.customers.map((item) => item.id)).toEqual([bert.id])
+    const rows = await db.select().from(mailingCustomers)
+    expect(rows.map((item) => item.id)).toEqual([bert.id])
+    expect(rows.some((item) => item.id === anna.id)).toBe(false)
+  })
+})
+

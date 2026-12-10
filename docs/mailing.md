@@ -45,6 +45,8 @@ Opzet:
 
 - Een merk zonder eigen tekst gebruikt de Standaard tekst. Terugzetten naar Standaard verwijdert de eigen tekst.
 - Een onbekende variabele of een kapotte accolade kan niet worden opgeslagen. Tekst tussen vierkante haken kan wel worden opgeslagen, maar blokkeert het verzenden. De geldigheidszin stond eerst tussen haken; op verzoek van Oscar is dat sinds 2026-12-09 gewone tekst, zodat de standaardteksten direct verstuurd kunnen worden. `ensureMailingDefaults` haalt in opgeslagen teksten alleen de haken rond precies die oude zin weg.
+- De uitnodiging opent met "Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe {{auto}}." `{{auto}}` is merk plus model (het eigen model van de klant, anders het RDW-model), of alleen het merk als het model onbekend is. Opgeslagen teksten met de oude openingszin worden door `ensureMailingDefaults` bijgewerkt; andere tekst blijft gelijk.
+- Klanten verwijderen (aanvinken, Verwijderen, of op het klantscherm) zet `verwijderd_op` (migratie 0006). Ze staan dan onder Recent verwijderd, krijgen geen mail en tellen nergens mee. Terugzetten kan 30 dagen; de reeks gaat dan verder waar hij was. Daarna verwijdert `purgeDeletedCustomers` ze definitief met hun verzendlog. Dat gebeurt bij de dagelijkse cron en bij het openen van de Mailing pagina of Recent verwijderd, dus ook zonder cron. Lijst verwijderen onder Opruimen blijft direct definitief.
 - In het verzendscherm staat per merk een knop Wijzigen. Die past de uitnodiging aan vlak voor het versturen en slaat hem op als eigen tekst van dat merk, zodat de Standaard tekst voor andere merken niet verandert.
 - Bij Templates zoekt een zoekveld op merk: merken die met de getypte letters beginnen komen bovenaan.
 - Een testmail naar uzelf kan altijd, ook met haken, en gaat altijd naar het beheeradres met [TEST] in het onderwerp.
@@ -89,5 +91,5 @@ Opzet:
 ### Koppeling met boekingen (fase 7)
 
 - Ingepland: dezelfde dealer heeft een boeking met status te controleren of goedgekeurd, met hetzelfde kenteken of hetzelfde e-mailadres. Een match alleen op e-mailadres staat apart vermeld ("op e-mail").
-- Bij Te controleren staat per boeking "Staat in lijst: naam (lijst). Naam komt overeen" of "Naam wijkt af", of "Niet in de mailinglijst". Dit verschijnt alleen bij dealers met een mailinglijst. Het is alleen informatie: het systeem keurt nooit zelf goed of af.
+- Sinds 2026-12-10, op verzoek van Oscar: een boeking waarvan het kenteken in de mailinglijst van dezelfde dealer staat, wordt direct goedgekeurd (gebeurtenis door "systeem", reden `kenteken_in_mailinglijst`). De klant krijgt dan geen zin "Wij controleren uw kenteken nog", en de melding aan Oscar heet "Nieuwe reservering (automatisch goedgekeurd)". De naam telt niet mee: het kenteken komt van de dealer. Een ander kenteken blijft in Te controleren, met "Kenteken staat niet in de mailinglijst van <dealer>. Controleer deze boeking." Klanten onder Recent verwijderd tellen niet mee.
 

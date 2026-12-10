@@ -69,6 +69,18 @@ function CustomerDetail({ overview, onChange }) {
     }
   }
 
+  async function restore() {
+    setBusy(true)
+    try {
+      await adminApi('/mailing/verwijderd/terugzetten', { method: 'POST', body: { ids: [Number(id)] } })
+      onChange()
+      navigate('/beheer/mailing', { replace: true })
+    } catch (error) {
+      showFlash(errorMessage(error), 'error')
+      setBusy(false)
+    }
+  }
+
   return (
     <div>
       <p className="mb-4">
@@ -199,13 +211,22 @@ function CustomerDetail({ overview, onChange }) {
                 <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => action('rdw', 'RDW gegevens bijgewerkt.')}>
                   RDW opnieuw ophalen
                 </ActionButton>
-                <ActionButton variant="danger" fullWidth disabled={busy} onClick={() => deleteRef.current?.open()}>
-                  Klant verwijderen
-                </ActionButton>
+                {data.deletedAt ? (
+                  <>
+                    <p className="text-sm font-medium text-flare-800">Deze klant staat onder Recent verwijderd en krijgt geen mail.</p>
+                    <ActionButton variant="secondary" fullWidth disabled={busy} onClick={restore}>
+                      Terugzetten
+                    </ActionButton>
+                  </>
+                ) : (
+                  <ActionButton variant="danger" fullWidth disabled={busy} onClick={() => deleteRef.current?.open()}>
+                    Klant verwijderen
+                  </ActionButton>
+                )}
                 <ConfirmDialog ref={deleteRef} title="Klant verwijderen?" confirmLabel="Verwijderen" confirmVariant="danger" onConfirm={remove} busy={busy}>
                   <p>
-                    {data.name || data.licensePlateFormatted} en de verzendgeschiedenis worden verwijderd. Een afmelding blijft bewaard, zodat dit adres ook na een nieuwe
-                    import geen mail krijgt.
+                    {data.name || data.licensePlateFormatted} gaat naar Recent verwijderd en krijgt geen mail meer. Terugzetten kan daar 30 dagen, daarna wordt de klant met
+                    de verzendgeschiedenis definitief verwijderd. Een afmelding blijft altijd bewaard.
                   </p>
                 </ConfirmDialog>
               </Panel>

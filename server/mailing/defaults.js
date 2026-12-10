@@ -6,6 +6,14 @@ import { mailingSettings, mailingTemplates } from '../db/schema.js'
 const BUTTON = 'Plan uw training in'
 const VALIDITY = 'Let op: dit aanbod is geldig tot 3 maanden na de tenaamstelling van uw {{merk}}.'
 const OLD_VALIDITY = `[${VALIDITY}]`
+// Earlier opening sentence of the invitation, replaced by a personal congratulation with brand and model.
+const OLD_OPENING = 'U heeft gekozen voor een elektrische {{merk}}.'
+const OPENING = 'Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe {{auto}}.'
+// Exact text replacements in saved templates (Standaard and own brand texts). Only these sentences change.
+const TEXT_UPDATES = [
+  [OLD_VALIDITY, VALIDITY],
+  [OLD_OPENING, OPENING],
+]
 
 export const DEFAULT_TEMPLATES = Object.freeze([
   {
@@ -14,7 +22,7 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     buttonText: BUTTON,
     body: `Beste {{aanhef}},
 
-U heeft gekozen voor een elektrische {{merk}}. Weet u ook hoe u er alles uit haalt? Daarom nodigen we u graag uit voor een gratis training Elektrisch Rijden, speciaal voor nieuwe {{merk}}-rijders.
+Namens Evolve Mobility van harte gefeliciteerd met uw nieuwe {{auto}}. Weet u ook hoe u er alles uit haalt? Daarom nodigen we u graag uit voor een gratis training Elektrisch Rijden, speciaal voor nieuwe {{merk}}-rijders.
 
 ## Wat kunt u verwachten?
 Tijdens de training maakt u kennis met de functies van uw {{merk}} en leert u hoe u zelfverzekerd, veilig en met plezier elektrisch rijdt. We behandelen onder andere:
@@ -67,14 +75,16 @@ Na deze mail sturen we u geen herinneringen meer. Heeft u zich al aangemeld? Dan
 ])
 
 // Creates the settings row and the three Standaard templates when they are missing. Existing rows are
-// only touched to drop the square brackets around the old validity placeholder, nothing else, so it is
+// only touched for the exact sentences in TEXT_UPDATES, nothing else, so it is
 // safe on every request and in the seed.
 export async function ensureMailingDefaults(db) {
   await db.insert(mailingSettings).values({ id: 1 }).onConflictDoNothing()
-  await db
-    .update(mailingTemplates)
-    .set({ body: sql`replace(${mailingTemplates.body}, ${OLD_VALIDITY}, ${VALIDITY})`, updatedAt: new Date() })
-    .where(sql`position(${OLD_VALIDITY} in ${mailingTemplates.body}) > 0`)
+  for (const [from, to] of TEXT_UPDATES) {
+    await db
+      .update(mailingTemplates)
+      .set({ body: sql`replace(${mailingTemplates.body}, ${from}, ${to})`, updatedAt: new Date() })
+      .where(sql`position(${from} in ${mailingTemplates.body}) > 0`)
+  }
   const existing = await db.select({ step: mailingTemplates.step }).from(mailingTemplates).where(isNull(mailingTemplates.brandId))
   const have = new Set(existing.map((row) => row.step))
   const missing = DEFAULT_TEMPLATES.filter((template) => !have.has(template.step))

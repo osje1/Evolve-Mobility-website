@@ -18,6 +18,7 @@ const ACTOR_LABELS = { klant: 'klant', beheerder: 'beheer', systeem: 'systeem' }
 
 function eventLabel(event) {
   if (event.type === 'mail_verzonden') return `Mail verzonden: ${MAIL_LABELS[event.details?.mail] ?? event.details?.mail}`
+  if (event.type === 'goedgekeurd' && event.details?.reden === 'kenteken_in_mailinglijst') return 'Automatisch goedgekeurd: kenteken staat in de mailinglijst'
   if (event.type === 'mail_mislukt') return `Mail niet verzonden: ${MAIL_LABELS[event.details?.mail] ?? event.details?.mail}`
   return EVENT_LABELS[event.type] ?? event.type
 }

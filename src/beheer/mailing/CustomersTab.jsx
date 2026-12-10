@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ActionButton, { buttonClasses } from '../../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from '../adminApi.js'
-import { LoadState, Panel, inputClass, useAdminData, useFlash } from '../ui.jsx'
+import { ConfirmDialog, LoadState, Panel, inputClass, useAdminData, useFlash } from '../ui.jsx'
 import { FuelIcons } from '../VehicleInfo.jsx'
 import { MAILING_STATUS_LABELS, MAILING_STEP_LABELS } from '../../../shared/config.js'
 import CustomerForm from './CustomerForm.jsx'
@@ -34,6 +34,8 @@ function CustomersTab({ overview, onChange }) {
   const [allInFilter, setAllInFilter] = useState(false)
   const [processing, setProcessing] = useState(false)
   const sendRef = useRef(null)
+  const deleteRef = useRef(null)
+  const [deleting, setDeleting] = useState(false)
 
   // A new filter starts a new selection.
   useEffect(() => {
@@ -87,6 +89,26 @@ function CustomersTab({ overview, onChange }) {
   const selectedCount = allInFilter ? customers.length : selected.size
   const allOnPage = customers.length > 0 && customers.every((customer) => selected.has(customer.id))
 
+  // Removing goes to "Recent verwijderd" (30 days, can be put back). With "all in this filter" it takes the
+  // customers shown in the list.
+  async function removeSelected() {
+    const ids = allInFilter ? customers.map((customer) => customer.id) : [...selected]
+    setDeleting(true)
+    try {
+      const result = await adminApi('/mailing/klanten/verwijderen', { method: 'POST', body: { ids } })
+      deleteRef.current?.close()
+      showFlash(`${result.count} ${result.count === 1 ? 'klant' : 'klanten'} verwijderd. Terugzetten kan 30 dagen onder Recent verwijderd.`)
+      setSelected(new Set())
+      setAllInFilter(false)
+      refresh()
+    } catch (error) {
+      deleteRef.current?.close()
+      showFlash(errorMessage(error), 'error')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   function toggle(id) {
     setAllInFilter(false)
     setSelected((current) => {
@@ -113,6 +135,9 @@ function CustomersTab({ overview, onChange }) {
         <a href={`/api/beheer/mailing/klanten.csv${query ? `?${query}` : ''}`} className={buttonClasses({ variant: 'secondary', size: 'sm' })} download>
           CSV van deze selectie
         </a>
+        <Link to="/beheer/mailing/verwijderd" className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
+          Recent verwijderd ({overview.deletedCount ?? 0})
+        </Link>
       </div>
 
       {panel === 'add' && (
@@ -322,6 +347,9 @@ function CustomersTab({ overview, onChange }) {
               >
                 Selectie wissen
               </ActionButton>
+              <ActionButton size="sm" variant="secondary" onClick={() => deleteRef.current?.open()}>
+                Verwijderen
+              </ActionButton>
               <ActionButton size="sm" onClick={() => sendRef.current?.open()}>
                 Uitnodiging versturen
               </ActionButton>
@@ -329,6 +357,19 @@ function CustomersTab({ overview, onChange }) {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        ref={deleteRef}
+        title={`${selectedCount} ${selectedCount === 1 ? 'klant' : 'klanten'} verwijderen?`}
+        confirmLabel="Verwijderen"
+        confirmVariant="danger"
+        onConfirm={removeSelected}
+        busy={deleting}
+      >
+        <p>
+          {selectedCount === 1 ? 'De klant staat' : 'Ze staan'} 30 dagen onder Recent verwijderd en {selectedCount === 1 ? 'kan' : 'kunnen'} daar worden teruggezet. Er
+          gaan geen mails meer naar {selectedCount === 1 ? 'deze klant' : 'deze klanten'}. Daarna {selectedCount === 1 ? 'wordt de klant' : 'worden ze'} definitief verwijderd.
+        </p>
+      </ConfirmDialog>
       <SendDialog
         ref={sendRef}
         selection={selection}

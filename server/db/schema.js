@@ -15,6 +15,8 @@ import {
   uniqueIndex,
   index,
   check,
+  smallint,
+  pgSequence,
 } from 'drizzle-orm/pg-core'
 
 const createdAt = () => timestamp('aangemaakt_op', { withTimezone: true }).notNull().defaultNow()
@@ -84,11 +86,14 @@ export const availabilityDays = pgTable(
   'beschikbaarheidsdagen',
   {
     id: serial('id').primaryKey(),
-    // One location per day: Oscar can only be in one place at a time.
-    date: date('datum', { mode: 'string' }).notNull().unique('beschikbaarheidsdagen_datum_uniek'),
+    // Several locations per day are possible (trainers via the portal), but at most one location per dealer
+    // per day, so a customer link always shows one location for a date.
+    date: date('datum', { mode: 'string' }).notNull(),
     locationId: integer('vestiging_id')
       .notNull()
       .references(() => locations.id, { onDelete: 'restrict' }),
+    // Filled by a database trigger from the location (see drizzle/0007_portal.sql), for the rule above.
+    dealerId: integer('dealer_id').references(() => dealers.id, { onDelete: 'restrict' }),
     breakEnabled: boolean('pauze_aan').notNull().default(true),
     // Start times ('HH:MM') of slots that are switched off for this day.
     disabledSlots: text('uitgeschakelde_sloten').array().notNull().default(sql`'{}'::text[]`),
@@ -96,7 +101,11 @@ export const availabilityDays = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('beschikbaarheidsdagen_vestiging_idx').on(t.locationId)],
+  (t) => [
+    index('beschikbaarheidsdagen_vestiging_idx').on(t.locationId),
+    uniqueIndex('beschikbaarheidsdagen_datum_vestiging_uniek').on(t.date, t.locationId),
+    uniqueIndex('beschikbaarheidsdagen_datum_dealer_uniek').on(t.date, t.dealerId),
+  ],
 )
 
 export const bookings = pgTable(
@@ -139,6 +148,9 @@ export const bookings = pgTable(
     rdwColor: text('rdw_kleur'),
     rdwFuel: text('rdw_brandstof'),
     rdwCheckedAt: timestamp('rdw_opgehaald_op', { withTimezone: true }),
+    // Seat within the time slot: with several trainers at a location, as many customers as trainers can
+    // book the same slot (seat 1, 2, ...). Without trainers there is one seat, as before.
+    seat: smallint('plek').notNull().default(1),
   },
   (t) => [
     check(
@@ -146,9 +158,10 @@ export const bookings = pgTable(
       sql`${t.status} in ('te_controleren', 'goedgekeurd', 'afgewezen', 'geannuleerd')`,
     ),
     // Makes double booking technically impossible: only bookings that hold the slot take part.
-    uniqueIndex('boekingen_slot_bezet_uniek')
-      .on(t.date, t.startTime)
+    uniqueIndex('boekingen_plek_bezet_uniek')
+      .on(t.date, t.locationId, t.startTime, t.seat)
       .where(sql`${t.status} in ('te_controleren', 'goedgekeurd')`),
+    check('boekingen_plek_geldig', sql`${t.seat} >= 1`),
     index('boekingen_status_idx').on(t.status),
     index('boekingen_datum_idx').on(t.date),
     index('boekingen_dealer_idx').on(t.dealerId),
@@ -380,3 +393,271 @@ export const mailingUnsubscribes = pgTable('mailing_afmeldingen', {
   source: text('bron').notNull(),
   createdAt: createdAt(),
 })
+
+// Portal for contractors (opdrachtnemers): trainers that give trainings for Evolve Mobility.
+
+// Order of sign up; the fixed letter (A, B, ..., Z, AA, ...) is derived from it and never reused.
+export const contractorNumbers = pgSequence('opdrachtnemer_volgnummer_seq', { startWith: 1 })
+
+export const contractors = pgTable(
+  'opdrachtnemers',
+  {
+    id: serial('id').primaryKey(),
+    firstName: text('voornaam').notNull(),
+    lastName: text('achternaam').notNull(),
+    // Lower case and trimmed.
+    email: text('email').notNull(),
+    phone: text('telefoon').notNull(),
+    // scrypt, see server/portal/password.js.
+    passwordHash: text('wachtwoord_hash').notNull(),
+    number: integer('volgnummer').notNull(),
+    letter: text('letter').notNull(),
+    defaultFeeCents: integer('standaard_vergoeding_centen').notNull().default(0),
+    // zzp or loondienst: only decides the "excl. btw" text and a filter.
+    kind: text('soort').notNull().default('zzp'),
+    status: text('status').notNull().default('actief'),
+    blockedAt: timestamp('geblokkeerd_op', { withTimezone: true }),
+    // Authenticator app (TOTP), encrypted with ACCESS_CODE_KEY. lastStep blocks reuse of a code.
+    totpSecretEncrypted: text('totp_geheim_versleuteld'),
+    totpPendingEncrypted: text('totp_nieuw_geheim_versleuteld'),
+    totpLastStep: bigint('totp_laatste_stap', { mode: 'number' }).notNull().default(-1),
+    // Calendar feed: hash for lookups, encrypted copy so the portal can show the link again.
+    calendarTokenHash: text('agenda_token_hash'),
+    calendarTokenEncrypted: text('agenda_token_versleuteld'),
+    calendarFetchedAt: timestamp('agenda_opgehaald_op', { withTimezone: true }),
+    calendarNoticeDismissedAt: timestamp('agenda_melding_weg_op', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('opdrachtnemers_email_uniek').on(sql`lower(${t.email})`),
+    uniqueIndex('opdrachtnemers_letter_uniek').on(t.letter),
+    uniqueIndex('opdrachtnemers_volgnummer_uniek').on(t.number),
+    uniqueIndex('opdrachtnemers_agenda_token_uniek').on(t.calendarTokenHash),
+    check('opdrachtnemers_status_geldig', sql`${t.status} in ('actief', 'geblokkeerd')`),
+    check('opdrachtnemers_soort_geldig', sql`${t.kind} in ('zzp', 'loondienst')`),
+    check('opdrachtnemers_vergoeding_geldig', sql`${t.defaultFeeCents} >= 0`),
+  ],
+)
+
+// Invitation links. Valid for 7 days and once.
+export const contractorInvites = pgTable(
+  'opdrachtnemer_uitnodigingen',
+  {
+    id: serial('id').primaryKey(),
+    tokenHash: text('token_hash').notNull(),
+    tokenEncrypted: text('token_versleuteld').notNull(),
+    note: text('notitie'),
+    createdAt: createdAt(),
+    expiresAt: timestamp('verloopt_op', { withTimezone: true }).notNull(),
+    usedAt: timestamp('gebruikt_op', { withTimezone: true }),
+    revokedAt: timestamp('ingetrokken_op', { withTimezone: true }),
+    contractorId: integer('opdrachtnemer_id').references(() => contractors.id, { onDelete: 'restrict' }),
+  },
+  (t) => [uniqueIndex('opdrachtnemer_uitnodigingen_token_uniek').on(t.tokenHash)],
+)
+
+// Sessions: valid for 30 days after the last use.
+export const contractorSessions = pgTable(
+  'opdrachtnemer_sessies',
+  {
+    id: serial('id').primaryKey(),
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp('laatst_gebruikt_op', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('verloopt_op', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('opdrachtnemer_sessies_token_uniek').on(t.tokenHash), index('opdrachtnemer_sessies_opdrachtnemer_idx').on(t.contractorId)],
+)
+
+// Short lived one time tokens: password reset links and the second login step (authenticator code).
+export const contractorTokens = pgTable(
+  'opdrachtnemer_tokens',
+  {
+    id: serial('id').primaryKey(),
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('verloopt_op', { withTimezone: true }).notNull(),
+    usedAt: timestamp('gebruikt_op', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('opdrachtnemer_tokens_token_uniek').on(t.tokenHash), check('opdrachtnemer_tokens_type_geldig', sql`${t.type} in ('reset', 'inlogstap')`)],
+)
+
+// Whole days on which a contractor is available.
+export const contractorAvailability = pgTable(
+  'opdrachtnemer_beschikbaarheid',
+  {
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'cascade' }),
+    date: date('datum', { mode: 'string' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.contractorId, t.date] }), index('opdrachtnemer_beschikbaarheid_datum_idx').on(t.date)],
+)
+
+// One row per person per day: a contractor, or Oscar himself (owner, no letter, number or fee).
+export const plannings = pgTable(
+  'planningen',
+  {
+    id: serial('id').primaryKey(),
+    date: date('datum', { mode: 'string' }).notNull(),
+    locationId: integer('vestiging_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'restrict' }),
+    contractorId: integer('opdrachtnemer_id').references(() => contractors.id, { onDelete: 'restrict' }),
+    owner: boolean('eigenaar').notNull().default(false),
+    feeCents: integer('vergoeding_centen').notNull().default(0),
+    // concept: not yet confirmed (the contractor sees nothing). bevestigd. geannuleerd (kept for history).
+    status: text('status').notNull().default('concept'),
+    // Given once on the first confirmation and never changed or reused.
+    projectNumber: text('projectnummer'),
+    confirmedAt: timestamp('bevestigd_op', { withTimezone: true }),
+    cancelledAt: timestamp('geannuleerd_op', { withTimezone: true }),
+    // Raised on every change the contractor should see; the SEQUENCE of the calendar item.
+    version: integer('versie').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One location per person per day.
+    uniqueIndex('planningen_opdrachtnemer_datum_uniek')
+      .on(t.contractorId, t.date)
+      .where(sql`${t.status} <> 'geannuleerd' and ${t.contractorId} is not null`),
+    uniqueIndex('planningen_eigenaar_datum_uniek')
+      .on(t.date)
+      .where(sql`${t.status} <> 'geannuleerd' and ${t.owner}`),
+    uniqueIndex('planningen_projectnummer_uniek').on(t.projectNumber),
+    index('planningen_datum_vestiging_idx').on(t.date, t.locationId),
+    index('planningen_opdrachtnemer_idx').on(t.contractorId),
+    check('planningen_status_geldig', sql`${t.status} in ('concept', 'bevestigd', 'geannuleerd')`),
+    check('planningen_persoon_geldig', sql`(${t.owner} and ${t.contractorId} is null) or (not ${t.owner} and ${t.contractorId} is not null)`),
+    check('planningen_vergoeding_geldig', sql`${t.feeCents} >= 0`),
+    check('planningen_eigenaar_zonder_nummer', sql`not ${t.owner} or (${t.projectNumber} is null and ${t.feeCents} = 0)`),
+  ],
+)
+
+// Last sequence number given per contractor per month of the work day. Never lowered, so a number
+// is never given twice, also not after a cancellation.
+export const projectCounters = pgTable(
+  'projectnummer_tellers',
+  {
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'restrict' }),
+    year: integer('jaar').notNull(),
+    month: integer('maand').notNull(),
+    last: integer('laatste').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.contractorId, t.year, t.month] })],
+)
+
+// Presence report per location per day: closed with "Dag afronden".
+export const presenceDays = pgTable(
+  'presentie_dagen',
+  {
+    date: date('datum', { mode: 'string' }).notNull(),
+    locationId: integer('vestiging_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'restrict' }),
+    finalizedAt: timestamp('afgerond_op', { withTimezone: true }),
+    finalizedByContractorId: integer('afgerond_door_opdrachtnemer_id').references(() => contractors.id, { onDelete: 'restrict' }),
+    finalizedByOwner: boolean('afgerond_door_eigenaar').notNull().default(false),
+    // Last time this day was part of a downloaded presence PDF (Opruimen warns when it never was).
+    pdfDownloadedAt: timestamp('pdf_gedownload_op', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.locationId] })],
+)
+
+// Presence of one booking: present (with signature) or not present.
+export const presence = pgTable(
+  'presentie',
+  {
+    id: serial('id').primaryKey(),
+    bookingId: integer('boeking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    status: text('status').notNull(),
+    // When it happened on the phone (may be earlier than when it reached the server, when offline).
+    registeredAt: timestamp('geregistreerd_op', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('ontvangen_op', { withTimezone: true }).notNull().defaultNow(),
+    contractorId: integer('opdrachtnemer_id').references(() => contractors.id, { onDelete: 'restrict' }),
+    byOwner: boolean('door_eigenaar').notNull().default(false),
+    // PNG as a data URL. Removed by Opruimen together with the customer data.
+    signature: text('handtekening'),
+    adjustedByAdminAt: timestamp('aangepast_door_beheer_op', { withTimezone: true }),
+    updatedAt: timestamp('bijgewerkt_op', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('presentie_boeking_uniek').on(t.bookingId),
+    check('presentie_status_geldig', sql`${t.status} in ('aanwezig', 'niet_aanwezig')`),
+  ],
+)
+
+// Registrations already handled, by the key the app sent (also for "Nee" taps and changes).
+export const presenceKeys = pgTable('presentie_sleutels', {
+  key: text('sleutel').primaryKey(),
+  bookingId: integer('boeking_id')
+    .notNull()
+    .references(() => bookings.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+})
+
+// Web Push subscriptions per device.
+export const pushSubscriptions = pgTable(
+  'push_abonnementen',
+  {
+    id: serial('id').primaryKey(),
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('push_abonnementen_endpoint_uniek').on(t.endpoint)],
+)
+
+// Every message to a contractor about a planning, so nothing disappears silently. A failed mail stays
+// "mislukt" and is tried again by the cron and the button in the dashboard, unless a newer message about
+// the same planning replaced it.
+export const planningNotices = pgTable(
+  'planning_meldingen',
+  {
+    id: serial('id').primaryKey(),
+    planningId: integer('planning_id')
+      .notNull()
+      .references(() => plannings.id, { onDelete: 'cascade' }),
+    contractorId: integer('opdrachtnemer_id')
+      .notNull()
+      .references(() => contractors.id, { onDelete: 'restrict' }),
+    // ingepland, gewijzigd, geannuleerd, vergoeding, herinnering
+    type: text('type').notNull(),
+    channel: text('kanaal').notNull(),
+    // wachtrij, verzonden, mislukt, vervangen (a newer message about the same planning went out)
+    status: text('status').notNull().default('wachtrij'),
+    // Short code only (for example daily_quota_exceeded), never addresses or content.
+    error: text('fout'),
+    attempts: integer('pogingen').notNull().default(0),
+    // Reminders: one per planning and date.
+    dedupeKey: text('sleutel'),
+    createdAt: createdAt(),
+    lastAttemptAt: timestamp('laatste_poging_op', { withTimezone: true }),
+    sentAt: timestamp('verzonden_op', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('planning_meldingen_sleutel_uniek').on(t.dedupeKey),
+    index('planning_meldingen_status_idx').on(t.status),
+    check('planning_meldingen_type_geldig', sql`${t.type} in ('ingepland', 'gewijzigd', 'geannuleerd', 'vergoeding', 'herinnering')`),
+    check('planning_meldingen_kanaal_geldig', sql`${t.channel} in ('mail', 'push')`),
+    check('planning_meldingen_status_geldig', sql`${t.status} in ('wachtrij', 'verzonden', 'mislukt', 'vervangen')`),
+  ],
+)

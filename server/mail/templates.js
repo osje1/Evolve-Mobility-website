@@ -132,7 +132,7 @@ function bulletList(items) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">${rows}</table>`
 }
 
-export const mailParts = { p, heading, subheading, bulletList, button, link, layout, escapeHtml, ink, COLORS, FONT }
+export const mailParts = { p, heading, subheading, bulletList, button, link, layout, escapeHtml, ink, COLORS, FONT, detailsTable }
 
 function locationLines(location) {
   return [location.name, location.street, `${location.postalCode} ${location.city}`]

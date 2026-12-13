@@ -104,9 +104,24 @@ describe('constraints', () => {
     await expectPgError(db.insert(bookings).values(bookingRow({ status: 'onbekend' })), CHECK_VIOLATION)
   })
 
-  it('allows only one availability day per date', async () => {
+  // Changed with the portal (Oscar, answer 1a): several locations per day, at most one per dealer.
+  it('allows several dealers on one date, but only one location per dealer per date', async () => {
     await db.insert(availabilityDays).values({ date: '2027-01-15', locationId: 1 })
-    await expectPgError(db.insert(availabilityDays).values({ date: '2027-01-15', locationId: 2 }), UNIQUE_VIOLATION)
+    await db.insert(availabilityDays).values({ date: '2027-01-15', locationId: 2 })
+    const [second] = await db.insert(locations).values({ dealerId: 1, name: 'Een Tweede', street: 'Weg 1', postalCode: '1234 AB', city: 'Ergens' }).returning()
+    await expectPgError(db.insert(availabilityDays).values({ date: '2027-01-15', locationId: second.id }), UNIQUE_VIOLATION)
+    await expectPgError(db.insert(availabilityDays).values({ date: '2027-01-15', locationId: 1 }), UNIQUE_VIOLATION)
+    const rows = await db.select().from(availabilityDays)
+    expect(rows.map((row) => row.dealerId).sort()).toEqual([1, 2])
+  })
+
+  // Changed with the portal (Oscar, answer 2b): one holding booking per seat; another location is free.
+  it('allows the same time at another location and a second seat, never the same seat twice', async () => {
+    await db.insert(bookings).values(bookingRow())
+    await db.insert(bookings).values(bookingRow({ locationId: 2, dealerId: 2 }))
+    await db.insert(bookings).values(bookingRow({ seat: 2 }))
+    await expectPgError(db.insert(bookings).values(bookingRow({ seat: 2, status: 'goedgekeurd' })), UNIQUE_VIOLATION)
+    await expectPgError(db.insert(bookings).values(bookingRow({ seat: 0 })), CHECK_VIOLATION)
   })
 
   it('treats brand names case insensitively', async () => {

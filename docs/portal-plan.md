@@ -9,8 +9,8 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 |---|---|
 | 1. Opdracht opgeslagen | klaar |
 | 2. Plan | klaar |
-| 3. Vragenronde | wacht op antwoorden van Oscar |
-| A. Opdrachtnemers, uitnodigen, aanmelden, inloggen, blokkeren, letter | nog niet begonnen |
+| 3. Vragenronde | klaar, antwoorden hieronder (13 december 2026) |
+| A. Opdrachtnemers, uitnodigen, aanmelden, inloggen, blokkeren, letter | klaar (database voor alle onderdelen, accounts, sessies, wachtwoord herstellen, dashboardpagina Opdrachtnemers; API 21 tests, e2e 2 tests) |
 | B. Webapp-basis en homescherm | nog niet begonnen |
 | C. Beschikbaarheid | nog niet begonnen |
 | D. Dagweergave en inplannen | nog niet begonnen |
@@ -270,3 +270,28 @@ De antwoorden komen hieronder, zodra Oscar ze heeft gegeven.
 20. **Bewaren van presentie en handtekeningen.** Hoe lang? Advies: net zo lang als de boeking. "Opruimen" (nu standaard na 6 maanden) wist dan ook de handtekening en de naam in de presentie. Telling, datum, locatie en trainer blijven staan. Dit voegt iets toe aan de bestaande opruimfunctie; daarom vraag ik het.
 21. **Privacy.** Trainers zien klantgegevens, en er worden handtekeningen bewaard. Zal ik een conceptalinea voor de privacyverklaring schrijven (gemarkeerd als concept, net als bij de mailing)? Met opdrachtnemers heb je een geheimhoudings- of verwerkersafspraak nodig; die regel ik niet in de code. Advies: ja, concepttekst.
 22. **Jouw naam als trainer** in de PDF en de dagweergave, als je jezelf inplant: "Oscar Spermon"? Advies: ja.
+
+## Antwoorden van Oscar (13 december 2026)
+
+1. a. Meerdere locaties per dag, maximaal één locatie per dealer per dag.
+2. b. Evenveel klanten per tijdslot als er trainers op die locatie zijn.
+3. a. Iedereen op die locatie ziet de hele lijst en kan elke klant registreren. In het rapport staat wie het deed.
+4. Alleen een knop "Dagweergave" in de huidige editor.
+5. Ja, locatie toevoegen in de dagweergave is hetzelfde als de dag openzetten voor klantboekingen bij die dealer. Eén agenda.
+6. a. Vaste dagtijden in feed en mail. De portal toont daarnaast de actuele eerste afspraak.
+7. a. Ik registreer presentie en handtekeningen in de dagweergave van het dashboard, met hetzelfde scherm.
+8. Offline werken: bouwen, met "Dag afronden" geblokkeerd zolang er nog iets niet verstuurd is. Toon duidelijk hoeveel registraties nog niet verstuurd zijn.
+9. Het bedrag is exclusief btw. Bij zzp'ers staat "excl. btw" erbij.
+10. Kilometervergoeding nu niet.
+11. Ja, keuze zzp of loondienst per opdrachtnemer, alleen voor de btw-tekst en een filter.
+12. Beschikbaarheid per hele dag.
+13. www.evolvemobility.nl/portal, naam "Evolve Trainer". Icoon: een E in de oranje huisstijlkleur (#F2611A), in de stijl van mijn logo.
+14. a. Vercel Hobby, de herinnering mag binnen dat uur vallen.
+15. Resend gratis plan voorlopig, afzender planning@mail.evolvemobility.nl. Omdat mijn mailing al tot 80 mails per dag gebruikt: houd bij welke mails mislukken door de limiet en toon dat duidelijk in mijn dashboard. Planningsmails, wijzigingen en herinneringen mogen nooit stilletjes wegvallen.
+16. Ja, maak de lege database evolve_demo aan. Raak neondb niet aan.
+17. Ja, installeer cloudflared voor het testen op mijn telefoon, alleen met demodata.
+18. Ja, pdf-lib en web-push.
+19. Ja, trainers zien klanten met status "Te controleren", met het label "nog niet gecontroleerd".
+20. Ja, even lang bewaren als de boeking. Laat "Opruimen" wel waarschuwen als er presentie bij zit waarvan ik de PDF nog niet heb gedownload.
+21. Ja, schrijf een conceptalinea voor de privacyverklaring, duidelijk gemarkeerd als concept. Zet hem nog niet live.
+22. Ja, "Oscar Spermon".

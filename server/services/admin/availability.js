@@ -1,23 +1,33 @@
 // Dashboard: availability days for the agenda.
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm'
-import { availabilityDays, bookings, brands, dealerBrands, dealers, locations } from '../../db/schema.js'
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { availabilityDays, bookings, brands, dealerBrands, dealers, locations, plannings } from '../../db/schema.js'
+import { capacities, dayKey } from '../../portal/capacity.js'
 import { AdminError } from './bookings.js'
 import { daySlots } from '../../../shared/slots.js'
 import { HOLDING_STATUSES, BOOKING_STATUS } from '../../../shared/config.js'
 import { daysInMonth, formatDateParts, normalizeTime, todayInAmsterdam } from '../../../shared/time.js'
 
+// Holding bookings per date and location (several locations per date are possible since the portal).
 async function holdingBookings(db, dates) {
-  const byDate = new Map()
-  if (dates.length === 0) return byDate
+  const byDay = new Map()
+  if (dates.length === 0) return byDay
   const rows = await db
-    .select({ date: bookings.date, startTime: bookings.startTime, status: bookings.status })
+    .select({ date: bookings.date, locationId: bookings.locationId, startTime: bookings.startTime, status: bookings.status })
     .from(bookings)
     .where(and(inArray(bookings.date, dates), inArray(bookings.status, HOLDING_STATUSES)))
   for (const row of rows) {
-    if (!byDate.has(row.date)) byDate.set(row.date, [])
-    byDate.get(row.date).push({ startTime: normalizeTime(row.startTime), status: row.status })
+    const key = dayKey(row.date, row.locationId)
+    if (!byDay.has(key)) byDay.set(key, [])
+    byDay.get(key).push({ startTime: normalizeTime(row.startTime), status: row.status })
   }
-  return byDate
+  return byDay
+}
+
+// Days with their bookings and capacity, ready for describeDay.
+async function describeDays(db, days) {
+  const held = await holdingBookings(db, [...new Set(days.map((day) => day.date))])
+  const seats = await capacities(db, days)
+  return days.map((day) => describeDay(day, held.get(dayKey(day.date, day.locationId)) ?? [], seats.get(dayKey(day.date, day.locationId))))
 }
 
 const dayColumns = {
@@ -42,21 +52,24 @@ function daysQuery(db) {
     .innerJoin(dealers, eq(dealers.id, locations.dealerId))
 }
 
-function describeDay(day, held) {
+function describeDay(day, held, capacity = 1) {
   const slots = daySlots({ breakEnabled: day.breakEnabled })
   const disabled = new Set(day.disabledSlots)
-  const taken = new Set(held.map((booking) => booking.startTime))
+  const count = new Map()
+  for (const booking of held) count.set(booking.startTime, (count.get(booking.startTime) ?? 0) + 1)
   return {
+    id: day.id,
     date: day.date,
     active: day.active,
     breakEnabled: day.breakEnabled,
     disabledSlots: day.disabledSlots,
     location: { id: day.locationId, name: day.locationName, city: day.locationCity, active: day.locationActive },
     dealer: { id: day.dealerId, name: day.dealerName },
-    slots: slots.map((slot) => ({ ...slot, disabled: disabled.has(slot.start), booked: taken.has(slot.start) })),
+    capacity,
+    slots: slots.map((slot) => ({ ...slot, disabled: disabled.has(slot.start), booked: count.has(slot.start), bookedCount: count.get(slot.start) ?? 0 })),
     pending: held.filter((booking) => booking.status === BOOKING_STATUS.PENDING).length,
     approved: held.filter((booking) => booking.status === BOOKING_STATUS.APPROVED).length,
-    free: slots.filter((slot) => !disabled.has(slot.start) && !taken.has(slot.start)).length,
+    free: slots.filter((slot) => !disabled.has(slot.start) && (count.get(slot.start) ?? 0) < capacity).length,
   }
 }
 
@@ -108,15 +121,13 @@ export async function monthAvailability(db, month, now) {
   if (monthNumber < 1 || monthNumber > 12) throw new AdminError(400, 'invalid_month', 'Ongeldige maand.')
   const first = formatDateParts(year, monthNumber, 1)
   const last = formatDateParts(year, monthNumber, daysInMonth(year, monthNumber))
-  const days = await daysQuery(db).where(and(gte(availabilityDays.date, first), lte(availabilityDays.date, last))).orderBy(asc(availabilityDays.date))
-  const held = await holdingBookings(
-    db,
-    days.map((day) => day.date),
-  )
+  const days = await daysQuery(db)
+    .where(and(gte(availabilityDays.date, first), lte(availabilityDays.date, last)))
+    .orderBy(asc(availabilityDays.date), asc(dealers.name))
   return {
     month: `${year}-${String(monthNumber).padStart(2, '0')}`,
     today,
-    days: days.map((day) => describeDay(day, held.get(day.date) ?? [])),
+    days: await describeDays(db, days),
     dealers: await locationsByDealer(db),
   }
 }
@@ -125,20 +136,37 @@ export async function monthAvailability(db, month, now) {
 export async function upcomingDays(db, from, limit) {
   const days = await daysQuery(db)
     .where(and(gte(availabilityDays.date, from), eq(availabilityDays.active, true)))
-    .orderBy(asc(availabilityDays.date))
+    .orderBy(asc(availabilityDays.date), asc(dealers.name))
     .limit(limit)
-  const held = await holdingBookings(
-    db,
-    days.map((day) => day.date),
-  )
-  return days.map((day) => describeDay(day, held.get(day.date) ?? []))
+  return describeDays(db, days)
 }
 
+// The day of a date, for the agenda editor and the day plan. With several locations on the date this is
+// the first one by dealer name; the agenda then sends Oscar to the day view.
 export async function getDayInfo(db, date) {
-  const [day] = await daysQuery(db).where(eq(availabilityDays.date, date))
+  const [day] = await daysQuery(db).where(eq(availabilityDays.date, date)).orderBy(asc(dealers.name)).limit(1)
   if (!day) return null
-  const held = await holdingBookings(db, [date])
-  return describeDay(day, held.get(date) ?? [])
+  return (await describeDays(db, [day]))[0]
+}
+
+// All locations of a date (day view).
+export async function getDaysOfDate(db, date) {
+  const days = await daysQuery(db).where(eq(availabilityDays.date, date)).orderBy(asc(dealers.name), asc(locations.name))
+  return describeDays(db, days)
+}
+
+const MULTIPLE_LOCATIONS_MESSAGE = 'Op deze dag staan meerdere locaties. Pas ze aan in de dagweergave.'
+
+async function activePlanningCount(tx, date, locationId) {
+  const [row] = await tx
+    .select({ count: sql`count(*)::int` })
+    .from(plannings)
+    .where(and(eq(plannings.date, date), eq(plannings.locationId, locationId), sql`${plannings.status} <> 'geannuleerd'`))
+  return row.count
+}
+
+function planningsMessage(count) {
+  return `Op deze locatie ${count === 1 ? 'is 1 persoon' : `zijn ${count} personen`} ingepland. Verplaats of annuleer die eerst in de dagweergave.`
 }
 
 function conflict(message) {
@@ -167,9 +195,15 @@ export async function saveDay(db, date, input, now) {
 
   return db.transaction(async (tx) => {
     await assertLocation(tx, input.vestigingId)
-    const [existing] = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    const rows = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    if (rows.length > 1) throw conflict(MULTIPLE_LOCATIONS_MESSAGE)
+    const [existing] = rows
     if (existing) {
-      const held = (await holdingBookings(tx, [date])).get(date) ?? []
+      const held = (await holdingBookings(tx, [date])).get(dayKey(date, existing.locationId)) ?? []
+      if (existing.locationId !== input.vestigingId || !input.actief) {
+        const planned = await activePlanningCount(tx, date, existing.locationId)
+        if (planned > 0) throw conflict(planningsMessage(planned))
+      }
       if (held.length > 0) {
         if (existing.locationId !== input.vestigingId) {
           throw conflict(`${bookingsMessage(held.length)} De vestiging kan daarom niet worden gewijzigd.`)
@@ -197,10 +231,14 @@ export async function saveDay(db, date, input, now) {
 
 export async function deleteDay(db, date) {
   return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    const rows = await tx.select().from(availabilityDays).where(eq(availabilityDays.date, date)).for('update')
+    if (rows.length > 1) throw conflict(MULTIPLE_LOCATIONS_MESSAGE)
+    const [existing] = rows
     if (!existing) throw new AdminError(404, 'not_found', 'Op deze datum is geen beschikbaarheid ingesteld.')
-    const held = (await holdingBookings(tx, [date])).get(date) ?? []
+    const held = (await holdingBookings(tx, [date])).get(dayKey(date, existing.locationId)) ?? []
     if (held.length > 0) throw conflict(bookingsMessage(held.length))
+    const planned = await activePlanningCount(tx, date, existing.locationId)
+    if (planned > 0) throw conflict(planningsMessage(planned))
     await tx.delete(availabilityDays).where(eq(availabilityDays.id, existing.id))
     return { deleted: date }
   })

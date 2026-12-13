@@ -1,7 +1,7 @@
 // Calendar attachment (iCalendar, RFC 5545) with an explicit Europe/Amsterdam time zone definition,
 // so calendar apps show the appointment at the right local time in summer and winter.
 
-const VTIMEZONE = [
+export const VTIMEZONE = [
   'BEGIN:VTIMEZONE',
   'TZID:Europe/Amsterdam',
   'X-LIC-LOCATION:Europe/Amsterdam',
@@ -52,11 +52,11 @@ export function foldLine(line) {
   return parts.join('\r\n ')
 }
 
-function localStamp(date, time) {
+export function localStamp(date, time) {
   return `${date.replace(/-/g, '')}T${time.replace(':', '')}00`
 }
 
-function utcStamp(instant) {
+export function utcStamp(instant) {
   return instant.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
 

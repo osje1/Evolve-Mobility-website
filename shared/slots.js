@@ -41,17 +41,31 @@ export function isSlotStartAllowed(date, start, now) {
 }
 
 // Slots a customer can still book on a day.
-// bookings: [{ startTime, status }] for this date. Only holding statuses occupy a slot.
-export function availableSlots({ date, breakEnabled = true, disabledSlots = [], bookings = [], now }) {
+// bookings: [{ startTime, status }] for this date and location. Only holding statuses occupy a seat.
+// capacity: customers per slot (the number of trainers at the location, at least 1).
+export function availableSlots({ date, breakEnabled = true, disabledSlots = [], bookings = [], now, capacity = 1 }) {
   if (!(now instanceof Date)) throw new Error('now is required')
   if (!isDateInWindow(date, now)) return []
   const disabled = new Set(disabledSlots.map(normalizeTime))
-  const taken = new Set(
-    bookings.filter((booking) => HOLDING_STATUSES.includes(booking.status)).map((booking) => normalizeTime(booking.startTime)),
-  )
+  const taken = new Map()
+  for (const booking of bookings) {
+    if (!HOLDING_STATUSES.includes(booking.status)) continue
+    const start = normalizeTime(booking.startTime)
+    taken.set(start, (taken.get(start) ?? 0) + 1)
+  }
+  const seats = Math.max(1, capacity)
   return daySlots({ breakEnabled }).filter(
-    (slot) => !disabled.has(slot.start) && !taken.has(slot.start) && isSlotStartAllowed(date, slot.start, now),
+    (slot) => !disabled.has(slot.start) && (taken.get(slot.start) ?? 0) < seats && isSlotStartAllowed(date, slot.start, now),
   )
+}
+
+// First start and last end of the open (not switched off) slots of a day: the fixed working hours used in
+// the calendar feed and the planning mails.
+export function dayHours({ breakEnabled = true, disabledSlots = [] }) {
+  const disabled = new Set(disabledSlots.map(normalizeTime))
+  const open = daySlots({ breakEnabled }).filter((slot) => !disabled.has(slot.start))
+  const slots = open.length ? open : daySlots({ breakEnabled })
+  return { start: slots[0].start, end: slots[slots.length - 1].end }
 }
 
 export function formatSlot(slot) {

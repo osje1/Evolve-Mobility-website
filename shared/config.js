@@ -40,6 +40,13 @@ export const RATE_LIMITS = Object.freeze({
   // Authenticator codes: attempts per device, and wrong codes per day in total (after that only the mail link works).
   totpPerIp: { limit: 5, windowSeconds: 15 * 60 },
   totpFailuresPerDay: { limit: 10, windowSeconds: 24 * 60 * 60 },
+  // Portal for contractors.
+  portalLoginPerIp: { limit: 20, windowSeconds: 15 * 60 },
+  portalLoginPerEmail: { limit: 10, windowSeconds: 15 * 60 },
+  portalResetPerEmail: { limit: 3, windowSeconds: 60 * 60 },
+  portalResetPerIp: { limit: 10, windowSeconds: 60 * 60 },
+  portalSignupPerIp: { limit: 20, windowSeconds: 60 * 60 },
+  portalCodePerIp: { limit: 10, windowSeconds: 15 * 60 },
 })
 
 export const LOGIN_LINK_MINUTES = 15

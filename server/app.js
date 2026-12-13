@@ -1,7 +1,7 @@
 // The whole API as one function: (Request) => Response. Used by the Vercel function, the local
 // development server and the API tests.
 import { createDb } from './db/client.js'
-import { HttpError, json, notFound, parseCookies } from './http.js'
+import { HttpError, json, notFound, parseCookies, withCookies } from './http.js'
 import { logError } from './lib/log.js'
 import { publicRoutes } from './routes/public.js'
 import { sendNewBookingMails } from './services/notifications.js'
@@ -10,7 +10,11 @@ import { authRoutes } from './routes/auth.js'
 import { adminRoutes } from './routes/admin.js'
 import { mailingAdminRoutes, mailingPublicRoutes } from './routes/mailing.js'
 import { findSession } from './services/auth.js'
+import { portalRoutes } from './routes/portal.js'
+import { portalAdminRoutes } from './routes/portalAdmin.js'
+import { clearPortalCookie, findPortalSession, portalCookie } from './portal/auth.js'
 import { SESSION_COOKIE } from '../shared/config.js'
+import { PORTAL_SESSION_COOKIE } from '../shared/portal.js'
 
 const ROUTE_PARAM = '__route'
 
@@ -22,7 +26,10 @@ function routePath(url) {
 }
 
 const ADMIN_PREFIX = '/api/beheer'
+const PORTAL_PREFIX = '/api/portal'
 const UNAUTHORIZED = { error: 'unauthorized', message: 'U bent niet ingelogd.' }
+const PORTAL_UNAUTHORIZED = { error: 'unauthorized', message: 'Je bent niet (meer) ingelogd.' }
+const hasPrefix = (path, prefix) => path === prefix || path.startsWith(`${prefix}/`)
 const FORBIDDEN_ORIGIN = { error: 'forbidden', message: 'Verzoek geweigerd.' }
 
 // Mutating dashboard requests must come from the dashboard itself (protection against cross site requests,
@@ -43,7 +50,16 @@ export function createApp(options = {}) {
   if ((options.now || options.extraRoutes) && process.env.VERCEL_ENV === 'production') {
     throw new Error('Injected clock and extra routes are not allowed in production')
   }
-  const routes = [...publicRoutes, ...authRoutes, ...adminRoutes, ...mailingAdminRoutes, ...mailingPublicRoutes, ...(options.extraRoutes ?? [])]
+  const routes = [
+    ...publicRoutes,
+    ...authRoutes,
+    ...adminRoutes,
+    ...mailingAdminRoutes,
+    ...mailingPublicRoutes,
+    ...portalAdminRoutes,
+    ...portalRoutes,
+    ...(options.extraRoutes ?? []),
+  ]
   const ctx = {
     now: options.now ?? (() => new Date()),
     connectionString: options.connectionString,
@@ -61,8 +77,10 @@ export function createApp(options = {}) {
   return async function handle(request) {
     const url = new URL(request.url)
     const path = routePath(url)
-    const isAdminPath = path === ADMIN_PREFIX || path.startsWith(`${ADMIN_PREFIX}/`)
-    if (isAdminPath && !['GET', 'HEAD'].includes(request.method) && !sameOrigin(request)) {
+    const isAdminPath = hasPrefix(path, ADMIN_PREFIX)
+    const isPortalPath = hasPrefix(path, PORTAL_PREFIX)
+    const mutating = !['GET', 'HEAD'].includes(request.method)
+    if ((isAdminPath || isPortalPath) && mutating && !sameOrigin(request)) {
       return json(403, FORBIDDEN_ORIGIN)
     }
 
@@ -73,7 +91,9 @@ export function createApp(options = {}) {
     // Dashboard routes are closed by default: without a session every /api/beheer path answers 401,
     // also unknown ones, unless a route is explicitly marked public (login, logout).
     const needsSession = isAdminPath && !found?.route.public
-    if (!needsSession && !found) {
+    // The portal is closed by default in the same way, with its own session (contractors).
+    const needsPortalSession = isPortalPath && !found?.route.public
+    if (!needsSession && !needsPortalSession && !found) {
       return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
     }
 
@@ -87,13 +107,26 @@ export function createApp(options = {}) {
           return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
         }
       }
+      let portal = null
+      if (needsPortalSession) {
+        const token = parseCookies(request)[PORTAL_SESSION_COOKIE]
+        portal = await findPortalSession(db, token, ctx.now())
+        if (!portal) return withCookies(json(401, PORTAL_UNAUTHORIZED), token ? [clearPortalCookie(request)] : [])
+        if (!found) {
+          return candidates.length === 0 ? notFound() : json(405, { error: 'method_not_allowed', message: 'Methode niet toegestaan.' })
+        }
+        portal.token = token
+      }
       let params
       try {
         params = found.match.slice(1).map(decodeURIComponent)
       } catch {
         return notFound()
       }
-      return await found.route.handler({ request, url, params, db, ctx })
+      const response = await found.route.handler({ request, url, params, db, ctx, portal })
+      // Sliding session: the cookie gets a fresh lifetime together with the session in the database.
+      if (portal?.renewed && !response.headers.has('set-cookie')) withCookies(response, [portalCookie(portal.token, request)])
+      return response
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, error.body)
       logError(`${request.method} ${found?.route.pattern}`, error)

@@ -7,6 +7,7 @@ import { HOLDING_STATUSES, BOOKING_STATUS } from '../../shared/config.js'
 import { normalizeTime } from '../../shared/time.js'
 import { MESSAGES } from '../../shared/validation.js'
 import { pgErrorCode, UNIQUE_VIOLATION } from '../db/errors.js'
+import { capacities, capacityOf, dayKey } from '../portal/capacity.js'
 
 export class BookingError extends Error {
   constructor(status, code, message, fields) {
@@ -67,16 +68,17 @@ async function dealerDays(db, dealerId, fromDate, toDate) {
     .orderBy(asc(availabilityDays.date))
 }
 
-// Holding bookings on the given dates, grouped by date. Occupancy is global: Oscar is in one place per day.
-async function holdingBookingsByDate(db, dates) {
-  const byDate = new Map(dates.map((date) => [date, []]))
-  if (dates.length === 0) return byDate
+// Holding bookings on the given days, grouped by date and location. Since the portal there can be several
+// locations on one date (at most one per dealer), so occupancy is counted per location.
+async function holdingBookingsByDay(db, days) {
+  const byDay = new Map(days.map((day) => [dayKey(day.date, day.locationId), []]))
+  if (days.length === 0) return byDay
   const rows = await db
-    .select({ date: bookings.date, startTime: bookings.startTime, status: bookings.status })
+    .select({ date: bookings.date, locationId: bookings.locationId, startTime: bookings.startTime, status: bookings.status, seat: bookings.seat })
     .from(bookings)
-    .where(and(inArray(bookings.date, dates), inArray(bookings.status, HOLDING_STATUSES)))
-  for (const row of rows) byDate.get(row.date)?.push(row)
-  return byDate
+    .where(and(inArray(bookings.date, [...new Set(days.map((day) => day.date))]), inArray(bookings.status, HOLDING_STATUSES)))
+  for (const row of rows) byDay.get(dayKey(row.date, row.locationId))?.push(row)
+  return byDay
 }
 
 function publicLocation(day) {
@@ -92,16 +94,15 @@ function publicLocation(day) {
 export async function getCalendar(db, dealer, now) {
   const window = bookingWindow(now)
   const days = await dealerDays(db, dealer.id, window.firstDate, window.lastDate)
-  const booked = await holdingBookingsByDate(
-    db,
-    days.map((day) => day.date),
-  )
+  const booked = await holdingBookingsByDay(db, days)
+  const seats = await capacities(db, days)
   const result = []
   for (const day of days) {
-    const base = { date: day.date, breakEnabled: day.breakEnabled, disabledSlots: day.disabledSlots, now }
+    const key = dayKey(day.date, day.locationId)
+    const base = { date: day.date, breakEnabled: day.breakEnabled, disabledSlots: day.disabledSlots, now, capacity: seats.get(key) }
     // Days without any slot left regardless of bookings (all disabled or within 24 hours) are not shown.
     if (availableSlots(base).length === 0) continue
-    const free = availableSlots({ ...base, bookings: booked.get(day.date) }).length
+    const free = availableSlots({ ...base, bookings: booked.get(key) }).length
     result.push({ date: day.date, city: day.city, locationName: day.locationName, freeSlots: free, full: free === 0 })
   }
   return {
@@ -121,7 +122,7 @@ export async function getDay(db, dealer, date, now) {
   if (!isDateInWindow(date, now)) return null
   const day = await findDealerDay(db, dealer.id, date)
   if (!day) return null
-  const booked = await holdingBookingsByDate(db, [date])
+  const booked = await holdingBookingsByDay(db, [day])
   return {
     date,
     location: publicLocation(day),
@@ -129,8 +130,9 @@ export async function getDay(db, dealer, date, now) {
       date,
       breakEnabled: day.breakEnabled,
       disabledSlots: day.disabledSlots,
-      bookings: booked.get(date),
+      bookings: booked.get(dayKey(date, day.locationId)),
       now,
+      capacity: await capacityOf(db, date, day.locationId),
     }),
   }
 }
@@ -165,13 +167,21 @@ export async function createBooking(db, dealer, input, now) {
       if (!day) throw new BookingError(409, 'day_unavailable', DAY_UNAVAILABLE_MESSAGE)
 
       const slot = findSlot(input.startTime, { breakEnabled: day.breakEnabled })
+      const held = (await holdingBookingsByDay(tx, [day])).get(dayKey(input.date, day.locationId))
+      const capacity = await capacityOf(tx, input.date, day.locationId)
       const stillFree = availableSlots({
         date: input.date,
         breakEnabled: day.breakEnabled,
         disabledSlots: day.disabledSlots,
-        bookings: (await holdingBookingsByDate(tx, [input.date])).get(input.date),
+        bookings: held,
         now,
+        capacity,
       }).some((free) => free.start === normalizeTime(input.startTime))
+      // The lowest free seat in this slot. The unique index on (date, location, start, seat) makes a
+      // simultaneous booking of the same seat impossible.
+      const usedSeats = new Set(held.filter((booking) => slot && normalizeTime(booking.startTime) === slot.start).map((booking) => booking.seat))
+      let seat = 1
+      while (usedSeats.has(seat)) seat += 1
       if (!slot || !stillFree) {
         // Distinguish "taken by someone" from "never offered" only by message; both send the customer back.
         throw new BookingError(409, 'slot_taken', SLOT_TAKEN_MESSAGE)
@@ -188,6 +198,7 @@ export async function createBooking(db, dealer, input, now) {
           startTime: slot.start,
           endTime: slot.end,
           locationId: day.locationId,
+          seat,
           dealerId: dealer.id,
           brandId,
           status: inList ? BOOKING_STATUS.APPROVED : BOOKING_STATUS.PENDING,

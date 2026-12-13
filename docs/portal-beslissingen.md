@@ -21,3 +21,9 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 
 ## App
 - **Aparte pagina voor het portaal** (`portal/index.html`) met eigen scripts. Zo heeft het portaal straks een eigen manifest en service worker die alleen voor `/portal` gelden, en laadt de trainer niets van de rest van de site.
+- **App-icoon**: de E met de onderstreping uit het logo, uitgesneden op de breedte van de E, in #F2611A op de donkere basis. Gemaakt met `scripts/portal-icons.mjs` uit het echte logobestand, inclusief startschermen voor de gangbare iPhones en iPads.
+- **Service worker op `/portal-sw.js`** (en niet in de map `/portal/`), zodat hij zowel `/portal` als alles daaronder bedient. Per versie wordt de complete app op de telefoon bewaard. Een nieuwe versie wacht tot de trainer op "Nieuwe versie beschikbaar. Tik om te vernieuwen." tikt; oude en nieuwe bestanden worden nooit gemengd. Alleen Latijnse lettertypebestanden worden vooraf bewaard.
+- **Bewaren voor offline gebruik**: alleen het homescherm en het dagoverzicht van vandaag worden op de telefoon bewaard (antwoord 8), per account. Andere dagen nooit. Bij uitloggen, een verlopen sessie of een ander account op dezelfde telefoon wordt alles gewist.
+- **Privacy in de backend**: de server stuurt per dag alleen de velden mee die volgens de termijn zichtbaar mogen zijn (volledig tot 7 dagen na de dag, daarna naam en aanwezigheid tot een maand, daarna niets). De lijst op het homescherm bevat nooit contactgegevens.
+- **Uitleg beginscherm** verschijnt op telefoons en tablets zolang de app in de browser draait, met aparte stappen voor iPhone/iPad en Android, en blijft weg na "Sluiten".
+- **WebKit-tests**: de portaltests draaien ook in WebKit (de motor van Safari) op iPhone-formaat en in Chromium op tabletformaat.

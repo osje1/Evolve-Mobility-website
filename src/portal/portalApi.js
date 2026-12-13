@@ -1,5 +1,14 @@
 import { api, ApiError } from '../lib/apiClient.js'
 
+// Same prefix as in usePortalData.js; kept here so this module has no dependencies.
+function clearStoredData() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('em_portal_cache:')) localStorage.removeItem(key)
+  } catch {
+    // Nothing stored.
+  }
+}
+
 const OFFLINE_MESSAGE = 'Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.'
 
 // API calls for the portal. A 401 means the session is gone: back to the login page.
@@ -8,6 +17,7 @@ export async function portalApi(path, options) {
     return await api(`/api/portal${path}`, options)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401 && !options?.public) {
+      clearStoredData()
       window.location.assign('/portal/inloggen')
       return new Promise(() => {})
     }

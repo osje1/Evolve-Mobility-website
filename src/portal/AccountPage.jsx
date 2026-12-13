@@ -6,6 +6,7 @@ import { TextField } from '../ui/Field.jsx'
 import { PASSWORD_MIN_LENGTH } from '../../shared/portal.js'
 import { useProfile } from './PortalApp.jsx'
 import { errorMessage, fieldErrorsOf, portalApi } from './portalApi.js'
+import { clearPortalCache } from './usePortalData.js'
 
 const EMPTY = { huidigWachtwoord: '', wachtwoord: '', wachtwoordHerhalen: '' }
 
@@ -54,6 +55,7 @@ async function logout() {
   try {
     await portalApi('/uitloggen', { method: 'POST', body: {}, public: true })
   } finally {
+    clearPortalCache()
     window.location.assign('/portal/inloggen')
   }
 }

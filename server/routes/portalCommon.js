@@ -5,6 +5,7 @@ import { isValidDate } from '../../shared/time.js'
 import { AdminError } from '../services/admin/bookings.js'
 import { PortalError } from '../portal/auth.js'
 import { PresenceError } from '../portal/presence.js'
+import { OverviewError } from '../portal/overview.js'
 
 export async function parseBody(schema, request, options) {
   const result = schema.safeParse(await readJson(request, options))
@@ -34,7 +35,7 @@ export function handled(handler) {
       if (error instanceof PortalError) {
         return json(error.status, { error: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) })
       }
-      if (error instanceof PresenceError) return json(error.status, { error: error.code, message: error.message })
+      if (error instanceof PresenceError || error instanceof OverviewError) return json(error.status, { error: error.code, message: error.message })
       if (error instanceof AdminError) return json(error.status, { error: error.code, message: error.message, ...(error.extra ?? {}) })
       throw error
     }

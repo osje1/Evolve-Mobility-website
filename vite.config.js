@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -23,8 +25,46 @@ function portalFallback() {
   }
 }
 
+// Builds /portal-sw.js from src/portal/sw-template.js with the version and every file the portal needs:
+// the page, all its scripts (also the ones loaded later), styles, fonts, manifest and icons. Only for the
+// production build; during development there is no service worker.
+function portalServiceWorker() {
+  return {
+    name: 'portal-service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const entry = Object.values(bundle).find((item) => item.type === 'chunk' && item.isEntry && item.name === 'portal')
+      if (!entry) return
+      // Of the fonts only the Latin subsets in woff2: what a phone in the Netherlands actually loads.
+      const wantedAsset = (name) => !/\.(woff2?|ttf)$/.test(name) || (name.endsWith('.woff2') && /-latin(-ext)?-\d/.test(name))
+      const files = new Set()
+      const visit = (fileName) => {
+        const chunk = bundle[fileName]
+        if (!chunk || files.has(`/${fileName}`)) return
+        files.add(`/${fileName}`)
+        if (chunk.type !== 'chunk') return
+        for (const css of chunk.viteMetadata?.importedCss ?? []) files.add(`/${css}`)
+        for (const asset of chunk.viteMetadata?.importedAssets ?? []) if (wantedAsset(asset)) files.add(`/${asset}`)
+        for (const next of [...chunk.imports, ...chunk.dynamicImports]) visit(next)
+      }
+      visit(entry.fileName)
+      const icons = readdirSync(fileURLToPath(new URL('./public/portal/icons', import.meta.url)))
+        .filter((name) => !name.startsWith('splash-'))
+        .map((name) => `/portal/icons/${name}`)
+      const precache = ['/portal/index.html', '/portal/manifest.webmanifest', ...icons, ...[...files].sort()]
+      const version = createHash('sha256').update(precache.join('\n')).digest('hex').slice(0, 12)
+      const template = readFileSync(fileURLToPath(new URL('./src/portal/sw-template.js', import.meta.url)), 'utf8')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'portal-sw.js',
+        source: template.replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(precache, null, 2)),
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [portalFallback(), react()],
+  plugins: [portalFallback(), portalServiceWorker(), react()],
   build: {
     rollupOptions: {
       input: {

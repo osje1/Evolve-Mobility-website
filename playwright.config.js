@@ -28,6 +28,24 @@ export default defineConfig({
       name: 'desktop',
       use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } },
     },
+    // The trainer portal also on an iPhone sized WebKit (Safari engine) and a tablet.
+    {
+      name: 'portal-iphone',
+      testMatch: /portal-.*\.spec\.js/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 3,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      },
+    },
+    {
+      name: 'portal-tablet',
+      testMatch: /portal-.*\.spec\.js/,
+      use: { browserName: 'chromium', viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+    },
   ],
   webServer: [
     {

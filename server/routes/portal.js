@@ -28,8 +28,9 @@ import {
   totpCodeSchema,
 } from '../portal/schemas.js'
 import { formatPhone } from '../portal/contractors.js'
+import { contractorDay, contractorOverview, dismissCalendarNotice } from '../portal/overview.js'
 import { PORTAL_SESSION_COOKIE, contractorName } from '../../shared/portal.js'
-import { handled, parseBody } from './portalCommon.js'
+import { handled, parseBody, toId } from './portalCommon.js'
 import { z } from 'zod'
 
 const route = (method, pattern, handler, options = {}) => ({ method, pattern, handler: handled(handler), ...options })
@@ -101,6 +102,14 @@ export const portalRoutes = [
   route('POST', /^\/api\/portal\/wachtwoord$/, async ({ db, request, ctx, portal }) => {
     const input = await parseBody(changePasswordSchema, request)
     await changePassword(db, portal.contractor, { currentPassword: input.huidigWachtwoord, password: input.wachtwoord, sessionId: portal.sessionId, now: ctx.now() })
+    return json(200, { ok: true })
+  }),
+
+  // Home screen and planned days
+  route('GET', /^\/api\/portal\/overzicht$/, async ({ db, ctx, portal }) => json(200, await contractorOverview(db, portal.contractor, ctx.now()))),
+  route('GET', /^\/api\/portal\/dagen\/(\d+)$/, async ({ db, ctx, portal, params: [id] }) => json(200, await contractorDay(db, portal.contractor, toId(id), ctx.now()))),
+  route('POST', /^\/api\/portal\/agenda-melding\/weg$/, async ({ db, ctx, portal }) => {
+    await dismissCalendarNotice(db, portal.contractor, ctx.now())
     return json(200, { ok: true })
   }),
 

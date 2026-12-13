@@ -11,7 +11,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | 2. Plan | klaar |
 | 3. Vragenronde | klaar, antwoorden hieronder (13 december 2026) |
 | A. Opdrachtnemers, uitnodigen, aanmelden, inloggen, blokkeren, letter | klaar (database voor alle onderdelen, accounts, sessies, wachtwoord herstellen, dashboardpagina Opdrachtnemers; API 21 tests, e2e 2 tests) |
-| B. Webapp-basis en homescherm | nog niet begonnen |
+| B. Webapp-basis en homescherm | klaar (manifest, icoon, startschermen, service worker met melding nieuwe versie, uitleg beginscherm, Vandaag/Vooruitblik/Verleden, dagpagina met privacyregels in de backend; API 9 tests, e2e ook in WebKit en op tabletformaat) |
 | C. Beschikbaarheid | nog niet begonnen |
 | D. Dagweergave en inplannen | nog niet begonnen |
 | E. Vergoeding en projectnummer | nog niet begonnen |

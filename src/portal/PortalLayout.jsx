@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import logo from '../assets/evolve-mobility-logo.png'
 import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
+import { AppNotices } from './AppNotices.jsx'
 
 const NAV = [
   { to: '/portal', label: 'Home', end: true },
@@ -18,6 +19,7 @@ function PortalLayout() {
           <img src={logo} alt="Evolve Mobility" className="h-5 w-auto" width="164" height="24" />
           <span className="text-sm font-medium text-ink-300">Trainer</span>
         </div>
+        <AppNotices />
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6">
         <Outlet />

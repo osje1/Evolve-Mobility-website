@@ -365,6 +365,17 @@ export async function purgeDeletedCustomers(db, now) {
   return { count: rows.length }
 }
 
+// Removes the selected customers for good, but only those already under "Recent verwijderd" (their log
+// goes with them). Used for the manual "Definitief verwijderen" there.
+export async function purgeCustomers(db, ids) {
+  if (ids.length === 0) return { count: 0 }
+  const rows = await db
+    .delete(mailingCustomers)
+    .where(and(inArray(mailingCustomers.id, ids), sql`${mailingCustomers.deletedAt} is not null`))
+    .returning({ id: mailingCustomers.id })
+  return { count: rows.length }
+}
+
 export async function listDeletedCustomers(db, now) {
   await purgeDeletedCustomers(db, now)
   const { rows } = await queryCustomers(db, { deleted: true, sort: 'verwijderd' })

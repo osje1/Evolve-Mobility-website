@@ -92,4 +92,4 @@ Opzet:
 
 - Ingepland: dezelfde dealer heeft een boeking met status te controleren of goedgekeurd, met hetzelfde kenteken of hetzelfde e-mailadres. Een match alleen op e-mailadres staat apart vermeld ("op e-mail").
 - Sinds 2026-12-10, op verzoek van Oscar: een boeking waarvan het kenteken in de mailinglijst van dezelfde dealer staat, wordt direct goedgekeurd (gebeurtenis door "systeem", reden `kenteken_in_mailinglijst`). De klant krijgt dan geen zin "Wij controleren uw kenteken nog", en de melding aan Oscar heet "Nieuwe reservering (automatisch goedgekeurd)". De naam telt niet mee: het kenteken komt van de dealer. Een ander kenteken blijft in Te controleren, met "Kenteken staat niet in de mailinglijst van <dealer>. Controleer deze boeking." Klanten onder Recent verwijderd tellen niet mee.
-
+- Sinds 2026-12-13: onder Recent verwijderd kunnen klanten ook met de hand definitief worden verwijderd (aanvinken, Definitief verwijderen, bevestigen). Dat kan alleen voor klanten die al onder Recent verwijderd staan, met hun verzendgeschiedenis, en is niet terug te draaien. Route: `POST /api/beheer/mailing/verwijderd/definitief`.

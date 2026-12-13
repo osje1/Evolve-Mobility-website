@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ActionButton from '../../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from '../adminApi.js'
-import { LoadState, useAdminData, useFlash } from '../ui.jsx'
+import { ConfirmDialog, LoadState, useAdminData, useFlash } from '../ui.jsx'
 import { formatDateMedium } from '../../../shared/time.js'
 
 // "Recent verwijderd": removed customers stay here for 30 days and can be put back. After that they are
@@ -12,6 +12,7 @@ function DeletedTab({ onChange }) {
   const [flash, showFlash] = useFlash()
   const [selected, setSelected] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
+  const dialogRef = useRef(null)
 
   function toggle(id) {
     setSelected((current) => {
@@ -31,6 +32,23 @@ function DeletedTab({ onChange }) {
       list.reload()
       onChange()
     } catch (error) {
+      showFlash(errorMessage(error), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function purge() {
+    setBusy(true)
+    try {
+      const result = await adminApi('/mailing/verwijderd/definitief', { method: 'POST', body: { ids: [...selected] } })
+      dialogRef.current?.close()
+      showFlash(`${result.count} ${result.count === 1 ? 'klant' : 'klanten'} definitief verwijderd.`)
+      setSelected(new Set())
+      list.reload()
+      onChange()
+    } catch (error) {
+      dialogRef.current?.close()
       showFlash(errorMessage(error), 'error')
     } finally {
       setBusy(false)
@@ -107,6 +125,9 @@ function DeletedTab({ onChange }) {
               <ActionButton size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
                 Selectie wissen
               </ActionButton>
+              <ActionButton size="sm" variant="danger" onClick={() => dialogRef.current?.open()} disabled={busy}>
+                Definitief verwijderen
+              </ActionButton>
               <ActionButton size="sm" onClick={restore} disabled={busy}>
                 {busy ? 'Bezig...' : 'Terugzetten'}
               </ActionButton>
@@ -114,6 +135,11 @@ function DeletedTab({ onChange }) {
           </div>
         </div>
       )}
+      <ConfirmDialog ref={dialogRef} title="Definitief verwijderen" confirmLabel="Definitief verwijderen" confirmVariant="danger" busy={busy} onConfirm={purge}>
+        <p className="text-ink-700">
+          {selected.size} {selected.size === 1 ? 'klant wordt' : 'klanten worden'} nu definitief verwijderd, met de verzendgeschiedenis. Dit kan niet ongedaan worden gemaakt.
+        </p>
+      </ConfirmDialog>
     </div>
   )
 }

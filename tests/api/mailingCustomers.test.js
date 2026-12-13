@@ -357,6 +357,19 @@ describe('removing and Recent verwijderd', () => {
     expect(preview.data.eligible).toBe(0)
   })
 
+  it('removes selected customers for good by hand, but only those under Recent verwijderd', async () => {
+    const anna = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'anna@voorbeeld.nl', licensePlate: 'CU123P', deletedAt: new Date('2027-01-30T09:00:00Z') })
+    const bert = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'bert@voorbeeld.nl', licensePlate: 'CU456P', deletedAt: new Date('2027-01-30T09:00:00Z') })
+    const carla = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'carla@voorbeeld.nl', licensePlate: 'CU789P' })
+    // Carla is still on the list: she is never removed this way, even when her id is sent along.
+    const result = await admin('POST', '/verwijderd/definitief', { ids: [anna.id, carla.id] })
+    expect(result.data).toEqual({ count: 1 })
+    const rows = await db.select().from(mailingCustomers)
+    expect(rows.map((item) => item.id).sort()).toEqual([bert.id, carla.id].sort())
+    expect((await admin('GET', '/verwijderd')).data.customers.map((item) => item.id)).toEqual([bert.id])
+    expect((await admin('POST', '/verwijderd/definitief', { ids: [] })).status).toBe(422)
+  })
+
   it('removes customers for good after 30 days, also without the cron', async () => {
     const anna = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'anna@voorbeeld.nl', licensePlate: 'CU123P', deletedAt: new Date('2027-01-02T08:59:00Z') })
     const bert = await createMailingCustomer(db, { dealerId: gomes.dealer.id, brandId: cupra.id, email: 'bert@voorbeeld.nl', licensePlate: 'CU456P', deletedAt: new Date('2027-01-03T09:00:00Z') })

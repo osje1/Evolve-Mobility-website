@@ -434,4 +434,18 @@ test('removing customers to Recent verwijderd and putting them back; the invitat
   await page.getByRole('link', { name: 'Terug naar klanten' }).click()
   await expect(page.getByRole('checkbox', { name: 'Selecteer Anna Test' })).toBeVisible()
   await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
+
+  // Remove Bert and then delete him for good by hand, after a confirmation.
+  await page.getByRole('checkbox', { name: 'Selecteer Bert Test' }).check()
+  await page.getByRole('button', { name: 'Verwijderen' }).click()
+  await page.getByRole('dialog', { name: '1 klant verwijderen?' }).getByRole('button', { name: 'Verwijderen' }).click()
+  await page.getByRole('link', { name: 'Recent verwijderd (1)' }).click()
+  await page.getByRole('checkbox', { name: 'Selecteer Bert Test' }).check()
+  await page.getByRole('button', { name: 'Definitief verwijderen' }).click()
+  const purge = page.getByRole('dialog', { name: 'Definitief verwijderen' })
+  await expect(purge).toContainText('kan niet ongedaan worden gemaakt')
+  await purge.getByRole('button', { name: 'Definitief verwijderen' }).click()
+  await expect(page.getByText('1 klant definitief verwijderd.')).toBeVisible()
+  await expect(page.getByText('Er staan geen verwijderde klanten klaar.')).toBeVisible()
+  expect(await db.select().from(schema.mailingCustomers).where(eq(schema.mailingCustomers.email, 'bert@voorbeeld.nl'))).toHaveLength(0)
 })

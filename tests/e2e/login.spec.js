@@ -68,7 +68,7 @@ test('setting up an authenticator once, then logging in with e-mail address and 
   await form.getByLabel('Code uit de app').fill(totp(secret, new Date(Date.now() + 30000)))
   await form.getByRole('button', { name: 'Inloggen' }).click()
   await expect(page.getByRole('button', { name: 'Uitloggen' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Te controleren', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
 
   // Next time the address is already filled in.
   await page.getByRole('button', { name: 'Uitloggen' }).click()

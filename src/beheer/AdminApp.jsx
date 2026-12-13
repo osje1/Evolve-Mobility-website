@@ -4,6 +4,7 @@ import LoginPage from './LoginPage.jsx'
 import AdminLayout from './AdminLayout.jsx'
 import { api, ApiError } from '../lib/apiClient.js'
 
+const HomePage = lazy(() => import('./HomePage.jsx'))
 const ReviewPage = lazy(() => import('./ReviewPage.jsx'))
 const AgendaPage = lazy(() => import('./AgendaPage.jsx'))
 const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
@@ -57,7 +58,8 @@ function AdminApp() {
           </RequireSession>
         }
       >
-        <Route index element={<Suspense fallback={null}><ReviewPage /></Suspense>} />
+        <Route index element={<Suspense fallback={null}><HomePage /></Suspense>} />
+        <Route path="te-controleren" element={<Suspense fallback={null}><ReviewPage /></Suspense>} />
         <Route path="agenda" element={<Suspense fallback={null}><AgendaPage /></Suspense>} />
         {/* Former pages, now part of the agenda: old links keep working. */}
         <Route path="overzicht" element={<Navigate to="/beheer/agenda" replace />} />

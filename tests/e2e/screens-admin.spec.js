@@ -23,7 +23,8 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
 
   await loginAsAdmin(page)
   const pages = {
-    controleren: ['/beheer', 'Te controleren'],
+    home: ['/beheer', 'Home'],
+    controleren: ['/beheer/te-controleren', 'Te controleren'],
     agenda: ['/beheer/agenda', 'Agenda'],
     boekingen: ['/beheer/boekingen', 'Boekingen'],
     detail: [`/beheer/boekingen/${first.id}`, 'AB-123-C'],

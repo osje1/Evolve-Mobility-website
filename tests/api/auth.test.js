@@ -145,6 +145,7 @@ describe('protection of dashboard routes', () => {
   it('answers 401 without a session on every dashboard route, also unknown ones', async () => {
     const routes = [
       ['GET', '/api/beheer/sessie'],
+      ['GET', '/api/beheer/home'],
       ['GET', '/api/beheer/te-controleren'],
       ['GET', '/api/beheer/beschikbaarheid?maand=2027-02'],
       ['PUT', '/api/beheer/beschikbaarheid/2027-02-10'],

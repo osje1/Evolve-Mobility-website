@@ -392,7 +392,7 @@ test('a booking through the real customer page: a plate from the list is approve
   // The status badge of the customer (the count tile at the top also says Ingepland).
   await expect(page.locator('span.rounded-full', { hasText: /^Ingepland$/ })).toBeVisible()
   await expect(page.getByText('Geen, de klant heeft een afspraak ingepland.')).toBeVisible()
-  await page.goto('/beheer')
+  await page.goto('/beheer/te-controleren')
   await expect(page.getByTestId('mailinglijst')).toHaveCount(1)
   await expect(page.getByTestId('mailinglijst')).toHaveText(`Kenteken staat niet in de mailinglijst van ${dealer.name}. Controleer deze boeking.`)
   await expect(page.getByText('ZZ-111-Z')).toBeVisible()

@@ -35,7 +35,7 @@ const bookingColumns = {
   locationDirections: locations.directions,
 }
 
-function baseQuery(db) {
+export function baseQuery(db) {
   return db
     .select(bookingColumns)
     .from(bookings)
@@ -44,7 +44,7 @@ function baseQuery(db) {
     .leftJoin(brands, eq(brands.id, bookings.brandId))
 }
 
-function toAdminBooking(row, failedMailIds = new Set()) {
+export function toAdminBooking(row, failedMailIds = new Set()) {
   const b = row.booking
   return {
     id: b.id,
@@ -101,7 +101,7 @@ function vehicleOf(b, bookingBrandName) {
   }
 }
 
-async function failedMailBookingIds(db, ids) {
+export async function failedMailBookingIds(db, ids) {
   if (ids.length === 0) return new Set()
   const rows = await db
     .select({ bookingId: bookingMails.bookingId })

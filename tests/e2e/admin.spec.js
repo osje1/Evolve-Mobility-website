@@ -44,8 +44,13 @@ test('approving and rejecting from the review list, without reloading', async ({
   const first = await pending(db, dealer, date, '09:00', 'AB123C', 'Anna')
   const second = await pending(db, dealer, date, '10:15', 'XX99XX', 'Bert')
 
+  // The dashboard opens on Home; its Te controleren tile leads to the bookings to check.
   await loginAsAdmin(page)
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+  await expect(page.getByTestId('home-te-controleren')).toHaveText('2')
+  await page.getByRole('link', { name: /^Te controleren/ }).click()
   await expect(page.getByRole('heading', { name: 'Te controleren', level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/beheer\/te-controleren$/)
   await expect(page.getByTestId('te-controleren-aantal')).toHaveText('2')
   await expect(page.getByRole('heading', { name: /Gomes/ })).toBeVisible()
 
@@ -362,7 +367,7 @@ test('the dashboard shows the car with fuel symbols and can look it up again', a
   await insertBooking(db, { ...base, startTime: '11:30', endTime: '12:45', firstName: 'Bas', licensePlate: 'GBXX12', rdwStatus: 'gevonden', rdwBrand: 'VOLKSWAGEN', rdwModel: 'GOLF', rdwColor: 'ZWART', rdwFuel: 'benzine' })
   const later = await insertBooking(db, { ...base, startTime: '13:15', endTime: '14:30', firstName: 'Kim', licensePlate: 'XX12XX', rdwStatus: 'niet_bereikbaar' })
 
-  await loginAsAdmin(page)
+  await loginAsAdmin(page, '/beheer/te-controleren')
   const els = page.getByRole('listitem', { name: 'Boeking AB-123-C' })
   await expect(els).toContainText('Ford Mustang Mach-E')
   await expect(els.getByRole('img', { name: 'Elektrisch' })).toBeVisible()

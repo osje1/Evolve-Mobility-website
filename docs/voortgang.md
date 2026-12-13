@@ -170,6 +170,17 @@ Zie `docs/mailing.md` voor het plan en alle gemaakte keuzes.
 - [x] Fase 6: afmelden, bounces, opruimen, privacy
 - [x] Fase 7: koppeling met boekingen, weergave bij Te controleren, eindcontrole
 
+## Home in het dashboard (13 december 2026)
+
+- De eerste knop in het dashboard heet nu Home (`/beheer`). Home toont een stukje van alles:
+  - vier tegels: te controleren, komende trainingen, nieuwe boekingen in de afgelopen 7 dagen en mailing vandaag ten opzichte van het maximum;
+  - de komende trainingsdagen met afspraken en vrije plekken;
+  - de eerstvolgende afspraken en de laatste boekingen;
+  - de mailing: wanneer er voor het laatst is verstuurd, de aantallen per stand en de laatste mails.
+- Te controleren staat niet meer in het menu. De pagina is te bereiken via de tegel op Home, op `/beheer/te-controleren`.
+- Alle gegevens komen uit één route: `GET /api/beheer/home` (`server/services/admin/home.js`). Er is niets aan de database veranderd.
+- Er is een API-test bij gekomen. De end-to-endtests gaan uit van Home als startpagina. Screenshots zijn gemaakt op 375, 768 en 1440 pixels, zonder horizontale overloop.
+
 ## Wacht op Oscar
 
 ### 1. Omgevingsvariabelen in Vercel

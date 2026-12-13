@@ -4,7 +4,7 @@ import { api } from '../lib/apiClient.js'
 import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
 
 const NAV = [
-  { to: '/beheer', label: 'Te controleren', end: true },
+  { to: '/beheer', label: 'Home', end: true },
   { to: '/beheer/agenda', label: 'Agenda' },
   { to: '/beheer/boekingen', label: 'Boekingen' },
   { to: '/beheer/dealers', label: 'Dealers en merken' },

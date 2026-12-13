@@ -3,12 +3,12 @@ import { randomBytes } from 'node:crypto'
 import { desc, eq } from 'drizzle-orm'
 import { testDb, truncateAll } from '../helpers/db.js'
 import { call, login } from '../helpers/http.js'
-import { createBrand, createDealer, createDay, insertBooking, bookingBody } from '../helpers/fixtures.js'
+import { createBrand, createDealer, createDay, createMailingCustomer, insertBooking, bookingBody } from '../helpers/fixtures.js'
 import { createApp } from '../../server/app.js'
 import { schema } from '../../server/db/client.js'
 import { memoryOutbox, clearMemoryOutbox, setMemoryFailure } from '../../server/mail/mailer.js'
 
-const { bookings, bookingEvents, availabilityDays, dealers } = schema
+const { bookings, bookingEvents, availabilityDays, dealers, bookingMails, mailingSends } = schema
 
 // Monday 1 February 2027, 10:00 in Amsterdam.
 const NOW = new Date('2027-02-01T09:00:00Z')
@@ -42,6 +42,48 @@ async function publicSlots(dealer, date) {
   const response = await call(app, 'GET', `/api/boeken/${dealer.code}/dagen/${date}`)
   return response.data.slots.map((slot) => slot.start)
 }
+
+describe('home', () => {
+  it('shows a little of everything: counts, the next days, the next and latest bookings and the mailing', async () => {
+    await createDay(db, { date: '2027-01-29', locationId: a.location.id })
+    await createDay(db, { date: '2027-02-01', locationId: a.location.id })
+    await createDay(db, { date: '2027-02-02', locationId: b.location.id })
+    await createDay(db, { date: '2027-02-05', locationId: a.location.id, active: false })
+    const old = await insertBooking(db, { date: '2027-01-29', startTime: '09:00', endTime: '10:15', locationId: a.location.id, dealerId: a.dealer.id, status: 'goedgekeurd', createdAt: new Date('2027-01-10T09:00:00Z') })
+    const today = await insertBooking(db, { date: '2027-02-01', startTime: '13:15', endTime: '14:30', locationId: a.location.id, dealerId: a.dealer.id, status: 'goedgekeurd', firstName: 'Anna', licensePlate: 'AB123C', createdAt: new Date('2027-01-30T09:00:00Z') })
+    const pending = await insertBooking(db, { date: '2027-02-02', startTime: '09:00', endTime: '10:15', locationId: b.location.id, dealerId: b.dealer.id, firstName: 'Bert', licensePlate: 'XX99XX', createdAt: new Date('2027-01-31T09:00:00Z') })
+    await insertBooking(db, { date: '2027-02-02', startTime: '10:15', endTime: '11:30', locationId: b.location.id, dealerId: b.dealer.id, status: 'geannuleerd', createdAt: new Date('2027-01-31T10:00:00Z') })
+    await db.insert(bookingMails).values({ bookingId: pending.id, type: 'bevestiging_klant', status: 'mislukt', attempts: 1 })
+
+    const customer = await createMailingCustomer(db, { dealerId: a.dealer.id, brandId: ford.id, firstName: 'Carla', email: 'carla@voorbeeld.nl', licensePlate: 'FO123D' })
+    const send = { customerId: customer.id, subject: 'Onderwerp', body: 'Tekst', buttonText: 'Knop', link: 'https://example.com', emailHash: customer.emailHash }
+    await db.insert(mailingSends).values([
+      { ...send, step: 'uitnodiging', status: 'verzonden', claimedAt: new Date('2027-01-28T09:00:00Z'), sentAt: new Date('2027-01-28T09:00:05Z'), day: '2027-01-28' },
+      { ...send, step: 'herinnering_1', status: 'mislukt', error: 'Fout', claimedAt: new Date('2027-01-29T09:00:00Z'), day: '2027-01-29' },
+    ])
+
+    const { status, data } = await admin('GET', '/api/beheer/home')
+    expect(status).toBe(200)
+    expect(data).toMatchObject({ today: '2027-02-01', tomorrow: '2027-02-02' })
+    expect(data.bookings).toMatchObject({ pendingReview: 1, upcomingApproved: 1, createdLastWeek: 3, failedMails: 1 })
+    // Only active days from today on.
+    expect(data.days.map((day) => [day.date, day.approved, day.pending])).toEqual([
+      ['2027-02-01', 1, 0],
+      ['2027-02-02', 0, 1],
+    ])
+    expect(data.bookings.next.map((booking) => booking.id)).toEqual([today.id, pending.id])
+    expect(data.bookings.next[1]).toMatchObject({ licensePlateFormatted: 'XX-99-XX', firstName: 'Bert', dealer: { name: 'Gomes' }, mailFailed: true })
+    expect(data.bookings.recent).toHaveLength(4)
+    expect(data.bookings.recent[0].status).toBe('geannuleerd')
+    expect(data.bookings.recent.at(-1).id).toBe(old.id)
+    expect(data.mailing).toMatchObject({ paused: false, dailyLimit: 80, usedToday: 0, failed: 1, lastRun: { day: '2027-01-28', sent: 1 } })
+    expect(data.mailing.recent.map((item) => [item.customerName, item.stepLabel, item.status])).toEqual([
+      ['Carla Test', 'Herinnering 1', 'mislukt'],
+      ['Carla Test', 'Uitnodiging', 'verzonden'],
+    ])
+    expect(data.mailing.counts).toHaveProperty('wachtrij')
+  })
+})
 
 describe('te controleren', () => {
   it('groups pending bookings per dealer, oldest first, with what is needed to check them', async () => {

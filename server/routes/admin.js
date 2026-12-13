@@ -18,6 +18,7 @@ import {
 import { createDays, deleteDay, getDayInfo, monthAvailability, saveDay } from '../services/admin/availability.js'
 import { createBrand, createDealer, createLocation, listBrands, listDealers, renewDealerCode, updateBrand, updateDealer, updateLocation } from '../services/admin/dealers.js'
 import { previewCleanup, runCleanup } from '../services/admin/cleanup.js'
+import { homeOverview } from '../services/admin/home.js'
 import { AddressError, lookupAddress } from '../services/address.js'
 import { enrichBookingVehicle } from '../services/vehicle.js'
 import {
@@ -67,6 +68,9 @@ function handled(handler) {
 const route = (method, pattern, handler) => ({ method, pattern, handler: handled(handler) })
 
 export const adminRoutes = [
+  // Home
+  route('GET', /^\/api\/beheer\/home$/, async ({ db, ctx }) => json(200, await homeOverview(db, ctx.now()))),
+
   // Te controleren
   route('GET', /^\/api\/beheer\/te-controleren$/, async ({ db }) => json(200, await pendingReview(db))),
 

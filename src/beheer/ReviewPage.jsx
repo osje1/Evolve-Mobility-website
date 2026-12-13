@@ -132,7 +132,11 @@ function ReviewPage() {
 
   return (
     <div>
-      <PageHeader title="Te controleren" />
+      <PageHeader title="Te controleren">
+        <Link to="/beheer" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+          Terug naar Home
+        </Link>
+      </PageHeader>
       {flash}
       <LoadState state={review}>
         {(data) => (

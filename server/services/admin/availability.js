@@ -121,6 +121,19 @@ export async function monthAvailability(db, month, now) {
   }
 }
 
+// The next active training days from a date on, with booked and free slots (for the dashboard home page).
+export async function upcomingDays(db, from, limit) {
+  const days = await daysQuery(db)
+    .where(and(gte(availabilityDays.date, from), eq(availabilityDays.active, true)))
+    .orderBy(asc(availabilityDays.date))
+    .limit(limit)
+  const held = await holdingBookings(
+    db,
+    days.map((day) => day.date),
+  )
+  return days.map((day) => describeDay(day, held.get(day.date) ?? []))
+}
+
 export async function getDayInfo(db, date) {
   const [day] = await daysQuery(db).where(eq(availabilityDays.date, date))
   if (!day) return null

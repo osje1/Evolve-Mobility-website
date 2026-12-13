@@ -294,22 +294,31 @@ function AgendaPage() {
           const [year, number] = data.month.split('-').map(Number)
           // While another month loads, the old cells stay visible but cannot be clicked.
           const loadingOther = data.month !== month
-          const byDate = new Map(data.days.map((day) => [day.date, day]))
+          // A date can have several locations (one per dealer); the cell shows them together.
+          const byDate = new Map()
+          for (const day of data.days) byDate.set(day.date, [...(byDate.get(day.date) ?? []), day])
           const leading = weekdayIndex(formatDateParts(year, number, 1))
           const cells = []
           for (let i = 0; i < leading; i++) cells.push(<div key={`empty-${i}`} aria-hidden="true" />)
           for (let dayNumber = 1; dayNumber <= daysInMonth(year, number); dayNumber++) {
             const date = formatDateParts(year, number, dayNumber)
-            const day = byDate.get(date)
+            const dayList = byDate.get(date) ?? []
+            const day = dayList[0]
+            const multiple = dayList.length > 1
             const past = date < data.today
             const inBulk = bulkDates.includes(date)
             const isSelected = selected === date
-            const booked = day ? day.pending + day.approved : 0
+            const booked = dayList.reduce((sum, item) => sum + item.pending + item.approved, 0)
+            const free = dayList.reduce((sum, item) => sum + item.free, 0)
+            const pending = dayList.reduce((sum, item) => sum + item.pending, 0)
+            const anyActive = dayList.some((item) => item.active)
             const label = [
               formatDateLong(date),
-              day
-                ? `${day.dealer.name}, ${day.location.city}${day.active ? '' : ', niet zichtbaar voor klanten'}, ${booked} geboekt, ${day.free} vrij${day.pending ? `, ${day.pending} te controleren` : ''}`
-                : 'niets gepland',
+              multiple
+                ? `${dayList.length} locaties: ${dayList.map((item) => item.dealer.name).join(', ')}, ${booked} geboekt, ${free} vrij${pending ? `, ${pending} te controleren` : ''}`
+                : day
+                  ? `${day.dealer.name}, ${day.location.city}${day.active ? '' : ', niet zichtbaar voor klanten'}, ${booked} geboekt, ${free} vrij${pending ? `, ${pending} te controleren` : ''}`
+                  : 'niets gepland',
             ].join(', ')
             cells.push(
               <button
@@ -321,7 +330,7 @@ function AgendaPage() {
                 onClick={() => clickDate(date, Boolean(day))}
                 className={`relative flex min-h-20 flex-col items-start gap-0.5 rounded-xl border p-1.5 text-left text-xs transition-transform duration-200 ease-premium hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-40 sm:min-h-28 sm:p-2 ${
                   isSelected || inBulk ? 'border-flare-500 ring-2 ring-flare-500' : 'border-ink-200'
-                } ${day ? (day.active ? 'bg-white' : 'bg-ink-100') : past ? 'bg-ink-50 opacity-60' : 'bg-ink-50'}`}
+                } ${day ? (anyActive ? 'bg-white' : 'bg-ink-100') : past ? 'bg-ink-50 opacity-60' : 'bg-ink-50'}`}
               >
                 <span
                   className={`flex h-7 w-7 items-center justify-center rounded-full font-heading text-sm font-semibold ${
@@ -333,15 +342,15 @@ function AgendaPage() {
                 {day && (
                   <>
                     {/* Phones: a dot only (the cell is too narrow for a place name); the list below the grid has the details. */}
-                    <span className={`h-2 w-2 rounded-full sm:hidden ${day.active ? 'bg-flare-600' : 'bg-ink-400'}`} aria-hidden="true" />
-                    <span className="hidden w-full break-words font-semibold leading-tight text-flare-800 sm:line-clamp-2">{day.location.city}</span>
-                    <span className="hidden w-full truncate text-ink-600 sm:block">{day.dealer.name}</span>
+                    <span className={`h-2 w-2 rounded-full sm:hidden ${anyActive ? 'bg-flare-600' : 'bg-ink-400'}`} aria-hidden="true" />
+                    <span className="hidden w-full break-words font-semibold leading-tight text-flare-800 sm:line-clamp-2">{multiple ? `${dayList.length} locaties` : day.location.city}</span>
+                    <span className="hidden w-full truncate text-ink-600 sm:block">{multiple ? dayList.map((item) => item.location.city).join(', ') : day.dealer.name}</span>
                     <span className="hidden text-ink-600 sm:block">
-                      {booked} geboekt, {day.free} vrij
+                      {booked} geboekt, {free} vrij
                     </span>
-                    {day.pending > 0 && (
+                    {pending > 0 && (
                       <span className="absolute bottom-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-flare-700 px-1 text-[10px] font-semibold text-white sm:bottom-auto sm:top-1 sm:h-5 sm:min-w-5 sm:text-[11px]" aria-hidden="true">
-                        {day.pending}
+                        {pending}
                       </span>
                     )}
                   </>
@@ -350,7 +359,13 @@ function AgendaPage() {
             )
           }
 
-          const selectedDay = selected ? byDate.get(selected) : null
+          const selectedDays = selected ? (byDate.get(selected) ?? []) : []
+          const selectedDay = selectedDays.length === 1 ? selectedDays[0] : null
+          const dayViewLink = selected && (
+            <ActionButton to={`/beheer/dag/${selected}`} variant="secondary" size="sm">
+              Dagweergave
+            </ActionButton>
+          )
           return (
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
               <Panel>
@@ -387,7 +402,7 @@ function AgendaPage() {
                 {data.days.length > 0 && (
                   <ul className="mt-4 grid gap-1 sm:hidden" aria-label="Gepland deze maand">
                     {data.days.map((day) => (
-                      <li key={day.date}>
+                      <li key={day.id}>
                         <button
                           type="button"
                           onClick={() => clickDate(day.date, true)}
@@ -429,15 +444,32 @@ function AgendaPage() {
                         agenda.reload()
                       }}
                     />
-                  ) : selected && selected < data.today ? (
-                    <div className="grid gap-2">
-                      <h2 className="text-lg font-semibold first-letter:uppercase">{formatDateLong(selected)}</h2>
-                      <p className="text-sm text-ink-700">
-                        {selectedDay ? `${selectedDay.dealer.name}, ${selectedDay.location.name} (${selectedDay.location.city}).` : 'Op deze dag stond niets gepland.'}
+                  ) : selected && (selected < data.today || selectedDays.length > 1) ? (
+                    <div className="grid gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-lg font-semibold first-letter:uppercase">{formatDateLong(selected)}</h2>
+                        {dayViewLink}
+                      </div>
+                      {selectedDays.length === 0 ? (
+                        <p className="text-sm text-ink-700">Op deze dag stond niets gepland.</p>
+                      ) : (
+                        <ul className="grid gap-1 text-sm text-ink-700">
+                          {selectedDays.map((item) => (
+                            <li key={item.id}>
+                              {item.dealer.name}, {item.location.name} ({item.location.city})
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="text-sm text-ink-500">
+                        {selected < data.today
+                          ? 'Deze dag ligt in het verleden. In de dagweergave kunt u nog vergoedingen aanpassen.'
+                          : 'Op deze dag staan meerdere locaties. Pas ze aan in de dagweergave.'}
                       </p>
-                      <p className="text-sm text-ink-500">Deze dag ligt in het verleden en kan niet meer worden aangepast.</p>
                     </div>
                   ) : selected ? (
+                    <div className="grid gap-4">
+                      <div className="flex justify-end">{dayViewLink}</div>
                     <DayEditor
                       key={`${selected}-${selectedDay ? JSON.stringify(selectedDay) : 'new'}`}
                       date={selected}
@@ -453,13 +485,14 @@ function AgendaPage() {
                         agenda.reload()
                       }}
                     />
+                    </div>
                   ) : (
                     <p className="text-sm text-ink-600">Klik op een dag in de agenda om te zien wat er gepland staat of om een dag open te zetten.</p>
                   )}
                 </Panel>
-                {!bulk && selectedDay && (
+                {!bulk && selectedDays.length > 0 && (
                   <Panel>
-                    <DayBookings key={`${selected}-${selectedDay.pending + selectedDay.approved}`} date={selected} />
+                    <DayBookings key={`${selected}-${selectedDays.reduce((sum, item) => sum + item.pending + item.approved, 0)}`} date={selected} />
                   </Panel>
                 )}
               </div>

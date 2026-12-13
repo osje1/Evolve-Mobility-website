@@ -10,7 +10,10 @@ import { planningMail, pushMessage } from './mailTemplates.js'
 import { sendPortalMail } from './mail.js'
 import { hasPushSubscription, pushToContractor } from './push.js'
 
+// A change for a day from today on, within 48 hours before its start. Never for a day in the past (for example
+// a fee changed afterwards).
 export function isShortNotice(planning, now) {
+  if (planning.date < todayInAmsterdam(now)) return false
   const start = amsterdamToInstant(planning.date, planning.startTime)
   return start.getTime() - now.getTime() < SHORT_NOTICE_HOURS * 3600 * 1000
 }

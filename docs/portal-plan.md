@@ -13,7 +13,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | A. Opdrachtnemers, uitnodigen, aanmelden, inloggen, blokkeren, letter | klaar (database voor alle onderdelen, accounts, sessies, wachtwoord herstellen, dashboardpagina Opdrachtnemers; API 21 tests, e2e 2 tests) |
 | B. Webapp-basis en homescherm | klaar (manifest, icoon, startschermen, service worker met melding nieuwe versie, uitleg beginscherm, Vandaag/Vooruitblik/Verleden, dagpagina met privacyregels in de backend; API 9 tests, e2e ook in WebKit en op tabletformaat) |
 | C. Beschikbaarheid | klaar (losse dagen, meerdere dagen, periode, herhalend per weekdag; intrekken geblokkeerd op ingeplande dagen; unit 6, API 4, e2e 1 op 4 formaten) |
-| D. Dagweergave en inplannen | nog niet begonnen |
+| D. Dagweergave en inplannen | klaar (dagweergave in het dashboard met locaties, beschikbare mensen, inplannen met vergoeding, verplaatsen, annuleren, bevestigen met projectnummers en vraag bij € 0,00; knop Dagweergave in de agenda; API 13 tests, e2e 1 op mobiel en desktop) |
 | E. Vergoeding en projectnummer | nog niet begonnen |
 | F. Agendafeed, mail met .ics, herinnering, push | nog niet begonnen |
 | G. Klantgegevens in de portal | nog niet begonnen |

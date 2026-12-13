@@ -266,3 +266,37 @@ export async function createDays(db, input, now) {
   }
   return { created, skipped }
 }
+
+// Settings of one location on a date (day view): break, slots and visibility for customers. The same checks
+// as saveDay, without changing the location.
+export async function saveLocationDay(db, date, locationId, input, now) {
+  if (date < todayInAmsterdam(now)) throw new AdminError(400, 'past_date', 'Een datum in het verleden kan niet worden aangepast.')
+  const slots = daySlots({ breakEnabled: input.pauzeAan })
+  const validStarts = new Set(slots.map((slot) => slot.start))
+  const disabled = [...new Set(input.uitgeschakeldeSloten)]
+  if (disabled.some((start) => !validStarts.has(start))) throw new AdminError(400, 'invalid_slot', 'Een uitgeschakeld tijdslot bestaat niet op deze dag.')
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(availabilityDays)
+      .where(and(eq(availabilityDays.date, date), eq(availabilityDays.locationId, locationId)))
+      .for('update')
+    if (!existing) throw new AdminError(404, 'not_found', 'Deze locatie staat niet op deze dag.')
+    const held = (await holdingBookings(tx, [date])).get(dayKey(date, locationId)) ?? []
+    if (!input.actief) {
+      const planned = await activePlanningCount(tx, date, locationId)
+      if (planned > 0) throw conflict(planningsMessage(planned))
+      if (held.length > 0) throw conflict(bookingsMessage(held.length))
+    }
+    const lost = held.filter((booking) => !validStarts.has(booking.startTime))
+    if (lost.length > 0) throw conflict(`Met deze pauze-instelling vallen ${lost.length === 1 ? 'een boeking' : `${lost.length} boekingen`} buiten de tijdsloten. Annuleer die eerst.`)
+    const disabledBooked = held.filter((booking) => disabled.includes(booking.startTime))
+    if (disabledBooked.length > 0) {
+      throw conflict(`Het tijdslot ${[...new Set(disabledBooked.map((b) => b.startTime))].join(', ')} is geboekt en kan niet worden uitgezet. Annuleer de boeking eerst.`)
+    }
+    await tx
+      .update(availabilityDays)
+      .set({ breakEnabled: input.pauzeAan, disabledSlots: disabled, active: input.actief, updatedAt: now })
+      .where(eq(availabilityDays.id, existing.id))
+  })
+}

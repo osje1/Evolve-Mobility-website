@@ -31,3 +31,12 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 ## Beschikbaarheid
 - **Tot ruim een jaar vooruit** (400 dagen), en niet in het verleden. Zo blijft een herhaalregel overzichtelijk en kan niemand per ongeluk duizenden dagen aanmaken.
 - **Intrekken van een ingeplande dag** wordt geweigerd, ook als de planning nog niet bevestigd is (anders zou Oscar een concept kunnen maken voor iemand die net heeft ingetrokken). De trainer ziet dan alleen de vraag contact op te nemen; een nog niet bevestigde planning blijft voor hem onzichtbaar. Bij een periode of herhaling worden de andere dagen wel ingetrokken en staat erbij welke niet.
+
+## Dagweergave en inplannen
+- **Instellingen per locatie in de dagweergave.** Tijdsloten, pauze en zichtbaarheid voor klanten pas je per locatie aan in de dagweergave. De bestaande agenda-editor blijft voor dagen met één locatie werken zoals voorheen (antwoord 4). Op een dag met meerdere locaties toont de agenda een lijst en de knop Dagweergave, omdat de oude editor maar één locatie kent.
+- **Een locatie weghalen** kan alleen als er niemand is ingepland en er geen boekingen zijn. Zo verdwijnt er nooit ongemerkt een klant of trainer.
+- **Inplannen is eerst een concept.** De trainer ziet niets en krijgt niets tot Oscar op Bevestigen klikt. Een concept weghalen gaat stil; een bevestigde planning annuleren stuurt direct een melding en een agenda-annulering.
+- **Projectnummer bij bevestigen**, in de volgorde van bevestigen binnen de maand. Verplaatsen naar een andere locatie op dezelfde dag houdt het nummer. Een geannuleerd nummer blijft bewaard en wordt nooit opnieuw uitgegeven.
+- **Vergoeding van € 0,00** vraagt bij bevestigen eerst "Vergoeding is € 0,00, klopt dat?", met de namen erbij.
+- **Vergoeding achteraf aanpassen** kan ook voor dagen in het verleden; de trainer krijgt dan een melding. Zo'n melding krijgt nooit de vermelding "op korte termijn", want die geldt alleen voor dagen die nog moeten komen.
+- **Overboekt** (meer klanten in een tijdslot dan bevestigde trainers, bijvoorbeeld na een annulering) wordt in de dagweergave als waarschuwing getoond; er wordt nooit automatisch een klant verplaatst of geannuleerd.

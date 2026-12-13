@@ -10,6 +10,7 @@ const AgendaPage = lazy(() => import('./AgendaPage.jsx'))
 const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
 const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
 const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
+const DayViewPage = lazy(() => import('./DayViewPage.jsx'))
 const DealersPage = lazy(() => import('./DealersPage.jsx'))
 const MailingPage = lazy(() => import('./mailing/MailingPage.jsx'))
 const CleanupPage = lazy(() => import('./CleanupPage.jsx'))
@@ -69,6 +70,7 @@ function AdminApp() {
         <Route path="boekingen" element={<Suspense fallback={null}><BookingsPage /></Suspense>} />
         <Route path="boekingen/:id" element={<Suspense fallback={null}><BookingDetailPage /></Suspense>} />
         <Route path="dagplanning/:date" element={<Suspense fallback={null}><DayPlanPage /></Suspense>} />
+        <Route path="dag/:date" element={<Suspense fallback={null}><DayViewPage /></Suspense>} />
         <Route path="dealers" element={<Suspense fallback={null}><DealersPage /></Suspense>} />
         <Route path="mailing/*" element={<Suspense fallback={null}><MailingPage /></Suspense>} />
         <Route path="opdrachtnemers" element={<Suspense fallback={null}><ContractorsPage /></Suspense>} />

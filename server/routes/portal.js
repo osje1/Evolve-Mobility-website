@@ -18,7 +18,9 @@ import {
   startTotpSetup,
 } from '../portal/auth.js'
 import {
+  availabilitySchema,
   changePasswordSchema,
+  monthQuery,
   codeSchema,
   loginSchema,
   passwordOnlySchema,
@@ -29,6 +31,8 @@ import {
 } from '../portal/schemas.js'
 import { formatPhone } from '../portal/contractors.js'
 import { contractorDay, contractorOverview, dismissCalendarNotice } from '../portal/overview.js'
+import { changeAvailability, monthOfAvailability } from '../portal/availability.js'
+import { HttpError } from '../http.js'
 import { PORTAL_SESSION_COOKIE, contractorName } from '../../shared/portal.js'
 import { handled, parseBody, toId } from './portalCommon.js'
 import { z } from 'zod'
@@ -112,6 +116,16 @@ export const portalRoutes = [
     await dismissCalendarNotice(db, portal.contractor, ctx.now())
     return json(200, { ok: true })
   }),
+
+  // Availability
+  route('GET', /^\/api\/portal\/beschikbaarheid$/, async ({ db, url, ctx, portal }) => {
+    const month = url.searchParams.get('maand') ?? ''
+    if (!monthQuery.test(month)) throw new HttpError(422, { error: 'validation', message: 'Kies een maand.' })
+    return json(200, await monthOfAvailability(db, portal.contractor, month, ctx.now()))
+  }),
+  route('POST', /^\/api\/portal\/beschikbaarheid$/, async ({ db, request, ctx, portal }) =>
+    json(200, await changeAvailability(db, portal.contractor, await parseBody(availabilitySchema, request), ctx.now())),
+  ),
 
   // Authenticator app (optional)
   route('POST', /^\/api\/portal\/authenticator\/instellen$/, async ({ db, ctx, portal }) => json(200, await startTotpSetup(db, portal.contractor, ctx.now()))),

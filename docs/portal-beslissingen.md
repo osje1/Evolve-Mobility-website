@@ -27,3 +27,7 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Privacy in de backend**: de server stuurt per dag alleen de velden mee die volgens de termijn zichtbaar mogen zijn (volledig tot 7 dagen na de dag, daarna naam en aanwezigheid tot een maand, daarna niets). De lijst op het homescherm bevat nooit contactgegevens.
 - **Uitleg beginscherm** verschijnt op telefoons en tablets zolang de app in de browser draait, met aparte stappen voor iPhone/iPad en Android, en blijft weg na "Sluiten".
 - **WebKit-tests**: de portaltests draaien ook in WebKit (de motor van Safari) op iPhone-formaat en in Chromium op tabletformaat.
+
+## Beschikbaarheid
+- **Tot ruim een jaar vooruit** (400 dagen), en niet in het verleden. Zo blijft een herhaalregel overzichtelijk en kan niemand per ongeluk duizenden dagen aanmaken.
+- **Intrekken van een ingeplande dag** wordt geweigerd, ook als de planning nog niet bevestigd is (anders zou Oscar een concept kunnen maken voor iemand die net heeft ingetrokken). De trainer ziet dan alleen de vraag contact op te nemen; een nog niet bevestigde planning blijft voor hem onzichtbaar. Bij een periode of herhaling worden de andere dagen wel ingetrokken en staat erbij welke niet.

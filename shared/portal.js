@@ -1,5 +1,5 @@
 // Portal for contractors: settings and pure functions shared by server and browser.
-import { addDays, addMonths, parseDate } from './time.js'
+import { addDays, addMonths, parseDate, weekdayIndex } from './time.js'
 
 export const PORTAL_SESSION_DAYS = 30
 export const PORTAL_SESSION_COOKIE = 'em_portal'
@@ -77,4 +77,21 @@ export function pastWindowStart(today) {
 
 export function contractorName(contractor) {
   return [contractor.firstName, contractor.lastName].filter(Boolean).join(' ')
+}
+
+export const WEEKDAY_NAMES = Object.freeze(['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'])
+
+// The dates of an availability change: single dates, a period (from and to included) or a weekly rule
+// (weekdays: Monday = 0 ... Sunday = 6) within a period. Sorted and without duplicates. Returns null when the
+// period is reversed or longer than AVAILABILITY_MAX_DAYS.
+export function expandAvailability(input) {
+  if (input.soort === 'datums') return [...new Set(input.datums)].sort()
+  if (input.tot < input.van) return null
+  const dates = []
+  const weekdays = input.soort === 'herhalend' ? new Set(input.weekdagen) : null
+  for (let date = input.van, steps = 0; date <= input.tot; date = addDays(date, 1), steps += 1) {
+    if (steps > AVAILABILITY_MAX_DAYS) return null
+    if (!weekdays || weekdays.has(weekdayIndex(date))) dates.push(date)
+  }
+  return dates
 }

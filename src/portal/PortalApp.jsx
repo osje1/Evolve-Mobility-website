@@ -33,6 +33,7 @@ function readStoredProfile() {
 const HomePage = lazy(() => import('./HomePage.jsx'))
 const AccountPage = lazy(() => import('./AccountPage.jsx'))
 const DayPage = lazy(() => import('./DayPage.jsx'))
+const AvailabilityPage = lazy(() => import('./AvailabilityPage.jsx'))
 
 const ProfileContext = createContext(null)
 export const useProfile = () => useContext(ProfileContext)
@@ -94,6 +95,7 @@ function PortalApp() {
       >
         <Route index element={page(<HomePage />)} />
         <Route path="dag/:id" element={page(<DayPage />)} />
+        <Route path="beschikbaarheid" element={page(<AvailabilityPage />)} />
         <Route path="account" element={page(<AccountPage />)} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Route>

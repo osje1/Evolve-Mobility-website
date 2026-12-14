@@ -1,12 +1,23 @@
 // Local API server that runs exactly the same handler as the Vercel function.
 // Usage: npm run dev:api            (database and settings from .env.local, mails saved to .mail-outbox/)
 //        node scripts/dev-api.mjs --test  (test database, used by the Playwright tests)
+//        node scripts/dev-api.mjs --demo  (DEMO ONLY: demo database evolve_demo with the demo login links)
 // Vite (npm run dev) forwards /api to this server, see vite.config.js.
 import http from 'node:http'
 import { loadLocalEnv, useTestDatabase } from './env.mjs'
 
 const isTest = process.argv.includes('--test')
-if (isTest) {
+const isDemo = process.argv.includes('--demo')
+let demoRoutes = []
+if (isDemo) {
+  // DEMO ONLY (remove before going live): never the real database, never a real mail.
+  const demo = await import('./demo/env.mjs')
+  demo.useDemoDatabase()
+  demo.useDemoMail()
+  await demo.useDemoPushKeys()
+  process.env.APP_BASE_URL = process.env.DEMO_BASE_URL ?? 'http://localhost:5173'
+  demoRoutes = (await import('./demo/routes.mjs')).demoRoutes
+} else if (isTest) {
   useTestDatabase()
   process.env.MAIL_TRANSPORT = 'file'
   process.env.MAIL_OUTBOX_DIR ??= '.mail-outbox/e2e'
@@ -47,7 +58,7 @@ const testRoutes = [
     },
   },
 ]
-const app = isTest ? createApp({ now: () => fakeNow ?? new Date(), extraRoutes: testRoutes }) : createApp()
+const app = isTest ? createApp({ now: () => fakeNow ?? new Date(), extraRoutes: testRoutes }) : isDemo ? createApp({ extraRoutes: demoRoutes }) : createApp()
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -80,4 +91,4 @@ const server = http.createServer(async (req, res) => {
   }
 })
 
-server.listen(port, () => console.log(`API ${isTest ? '(test database) ' : ''}on http://localhost:${port}`))
+server.listen(port, () => console.log(`API ${isTest ? '(test database) ' : isDemo ? '(demo database) ' : ''}on http://localhost:${port}`))

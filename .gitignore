@@ -20,3 +20,6 @@ profielfoto oscar.PNG
 .mail-outbox
 test-results
 playwright-report
+
+# Demo only: push keys of the local demo
+.demo

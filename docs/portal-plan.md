@@ -28,7 +28,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 
 ## Controlerondes
 
-Demo starten: `node scripts/demo/seed.mjs` (vult evolve_demo opnieuw, met vandaag als ingeplande dag), dan `node scripts/dev-api.mjs --demo` en `npx vite --port 5173`. Demolinks: http://localhost:5173/api/demo/portal en http://localhost:5173/api/demo/beheer.
+De democode (scripts/demo, `dev-api.mjs --demo` en de demolinks) is bij het live zetten op 14 december 2026 verwijderd, op verzoek van Oscar. De database `evolve_demo` bestaat nog in Neon en kan daar worden verwijderd.
 
 ### Ronde 1 (14 december 2026)
 Alle schermen doorgelopen met de demodata in WebKit en Chromium op 390, 768 en 1440 pixels (screenshots in `screenshots/controle/`), plus Lighthouse op mobiel en een offline-test op de productiebuild. Gevonden en opgelost:

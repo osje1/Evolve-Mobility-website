@@ -112,3 +112,10 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Een klant aanklikken opent de boeking** (het klantprofiel in het dashboard). Daar staat dan "Terug naar de dag" in plaats van "Naar alle boekingen", en die brengt je terug naar dezelfde dag met dezelfde locatie uitgeklapt.
 - **Een vestiging inplannen gaat in de Dagweergave met dezelfde stappen als in de Agenda** (dealer, vestiging, opdrachtnemer, Bevestigen). Iemand inplannen bij een bestaande locatie in de Dagweergave blijft een concept tot Bevestigen onderaan.
 - **Lukt het inplannen niet** (bijvoorbeeld omdat iemand net zijn beschikbaarheid heeft ingetrokken), dan blijft de locatie wel toegevoegd en staat de reden in de melding.
+
+## Live zetten (14 december 2026)
+- **Democode verwijderd** (keuze Oscar): `scripts/demo`, de optie `--demo` in `scripts/dev-api.mjs` en de demotest. De database `evolve_demo` is niet verwijderd; die staat los van de site.
+- **Back-up vóór de migratie** (keuze Oscar): een volledige kopie van neondb in de nieuwe database `neondb_backup_20261214` in hetzelfde Neon-project (schema via migraties 0000 tot en met 0006, alle rijen en reekstellers, aantallen per tabel gecontroleerd). Eerst als generale repetitie gedaan op `evolve_proef`.
+- **Volgorde**: back-up, dan migratie 0007 op neondb, dan pas de code naar main. Omgekeerd zou het boeken door klanten breken, omdat de nieuwe code de nieuwe tabellen gebruikt.
+- **`evolve_proef` staat ook op 0007**, zodat de lokale proefomgeving bij de code past.
+- **Pushmeldingen** staan live nog uit tot de VAPID-sleutels in Vercel staan (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Zonder die sleutels slaat de site push stil over; mail en agenda werken gewoon.

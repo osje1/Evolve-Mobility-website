@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { test, expect, futureDate, loginAsAdmin, readMails } from './fixtures.js'
-import { createBrand, createDealer } from '../helpers/fixtures.js'
-import { createTrainer } from './portalFixtures.js'
+import { createBrand, createDay, createDealer, insertBooking } from '../helpers/fixtures.js'
+import { confirmedPlanning, createTrainer } from './portalFixtures.js'
 import { schema } from '../../server/db/client.js'
 import { formatDateLong, formatMonth } from '../../shared/time.js'
 
@@ -48,23 +48,34 @@ test('day view: two locations, planning people with fees, confirming with the ze
   await page.getByRole('link', { name: 'Dagweergave' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(new RegExp(formatDateLong(date), 'i'))
 
-  // First location: the form is open on an empty day.
+  // First location: the form is open on an empty day. Pick the dealer, then the contractor: only people
+  // available that day and Oscar himself are offered.
   const addForm = page.getByRole('form', { name: 'Locatie toevoegen' })
   await pickLocation(addForm, { brand: 'Ford', dealer: 'Gomes' })
+  await expect(addForm.getByLabel('Opdrachtnemer').locator('option')).toHaveText(['Nog niemand', 'Oscar Spermon (uzelf)', `${sanne.letter}. Sanne de Boer`, `${bram.letter}. Bram Jansen (loondienst)`])
+  await addForm.getByLabel('Opdrachtnemer').selectOption({ label: `${sanne.letter}. Sanne de Boer` })
+  await expect(addForm.getByLabel(/Vergoeding voor deze dag \(excl\. btw\)/)).toHaveValue('0,00')
   await addForm.getByRole('button', { name: 'Toevoegen' }).click()
-  await expect(page.getByText('Locatie toegevoegd.')).toBeVisible()
-  // Second location: Gomes is already on this day, so only Van Dijk is left for Ford.
+  await expect(page.getByText('Locatie toegevoegd en Sanne de Boer is ingepland. Klik op Bevestigen')).toBeVisible()
+  // Folded: the dealer and who is planned there, no planning forms or customers.
+  const gomesBlock = page.getByRole('region', { name: /^Gomes,/ })
+  await expect(gomesBlock.getByRole('list', { name: 'Ingepland' })).toContainText('Sanne de Boer')
+  await expect(gomesBlock.getByRole('button', { name: /Klanten en details tonen/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('form', { name: 'Iemand inplannen bij Gomes' })).toHaveCount(0)
+
+  // Second location without a person: Gomes is already on this day, so only Van Dijk is left for Ford,
+  // and Sanne is no longer offered.
   await page.getByRole('button', { name: 'Locatie toevoegen' }).click()
-  await pickLocation(page.getByRole('form', { name: 'Locatie toevoegen' }), { brand: 'Ford' })
-  await page.getByRole('form', { name: 'Locatie toevoegen' }).getByRole('button', { name: 'Toevoegen' }).click()
+  const secondForm = page.getByRole('form', { name: 'Locatie toevoegen' })
+  await pickLocation(secondForm, { brand: 'Ford' })
+  await expect(secondForm.getByLabel('Opdrachtnemer').locator('option')).toHaveText(['Nog niemand', 'Oscar Spermon (uzelf)', `${bram.letter}. Bram Jansen (loondienst)`])
+  await secondForm.getByRole('button', { name: 'Toevoegen' }).click()
   await expect(page.getByRole('heading', { name: 'Van Dijk', level: 2 })).toBeVisible()
 
-  // Plan Sanne at Gomes (her default fee is 0) and Bram at Van Dijk.
-  const gomes = page.getByRole('form', { name: 'Iemand inplannen bij Gomes' })
-  await gomes.getByLabel('Iemand inplannen').selectOption({ label: `${sanne.letter}. Sanne de Boer` })
-  await expect(gomes.getByLabel(/Vergoeding voor deze dag \(excl\. btw\)/)).toHaveValue('0,00')
-  await gomes.getByRole('button', { name: 'Inplannen' }).click()
-  await expect(page.getByText('Ingepland. Klik op Bevestigen')).toBeVisible()
+  // Plan Bram at Van Dijk from the unfolded location.
+  const vanDijkBlock = page.getByRole('region', { name: /^Van Dijk,/ })
+  await expect(vanDijkBlock.getByText('Nog niemand ingepland.')).toBeVisible()
+  await vanDijkBlock.getByRole('button', { name: /Klanten en details tonen/ }).click()
   const vanDijk = page.getByRole('form', { name: 'Iemand inplannen bij Van Dijk' })
   // Sanne is planned already: only Bram and Oscar are left.
   await expect(vanDijk.getByLabel('Iemand inplannen').locator('option')).toHaveText(['Kies wie...', 'Oscar Spermon (uzelf)', `${bram.letter}. Bram Jansen (loondienst)`])
@@ -85,6 +96,7 @@ test('day view: two locations, planning people with fees, confirming with the ze
   const sent = (await readMails()).slice(mailsBefore).map((mail) => JSON.stringify(mail.to))
   expect(sent.filter((to) => to.includes('sanne@voorbeeld.nl'))).toHaveLength(1)
   expect(sent.filter((to) => to.includes('bram@voorbeeld.nl'))).toHaveLength(1)
+  await gomesBlock.getByRole('button', { name: /Klanten en details tonen/ }).click()
   await expect(page.getByText(new RegExp(`^Projectnummer ${sanne.letter}\\d{8}$`))).toBeVisible()
   await expect(page.getByText(new RegExp(`^Projectnummer ${bram.letter}\\d{8}$`))).toBeVisible()
   await expect(page.getByText('nog niet bevestigd.')).toHaveCount(0)
@@ -98,4 +110,46 @@ test('day view: two locations, planning people with fees, confirming with the ze
   await expect(cell).toHaveAccessibleName(/2 locaties: Gomes, Van Dijk/)
   await cell.click()
   await expect(page.getByText('Op deze dag staan meerdere locaties. Pas ze aan in de dagweergave.')).toBeVisible()
+})
+
+
+test('day view: locations are folded, unfold to see the customers and open one', async ({ page, db }) => {
+  const ford = await createBrand(db, 'Ford')
+  const gomes = await createDealer(db, { name: 'Gomes', brandIds: [ford.id], city: 'Aalsmeer' })
+  const vanDijk = await createDealer(db, { name: 'Van Dijk', brandIds: [ford.id], city: 'Utrecht' })
+  const sanne = await createTrainer(db, { firstName: 'Sanne', lastName: 'de Boer', email: 'sanne@voorbeeld.nl' })
+  const bram = await createTrainer(db, { firstName: 'Bram', lastName: 'Jansen', email: 'bram@voorbeeld.nl' })
+  const date = futureDate(12)
+  for (const [dealer, trainer] of [[gomes, sanne], [vanDijk, bram]]) {
+    await createDay(db, { date, locationId: dealer.location.id })
+    await confirmedPlanning(db, { contractorId: trainer.id, date, locationId: dealer.location.id })
+  }
+  await insertBooking(db, { date, startTime: '09:00', endTime: '10:00', locationId: gomes.location.id, dealerId: gomes.dealer.id, status: 'goedgekeurd', firstName: 'Fenna', lastName: 'Gomeskant', licensePlate: 'GG111G' })
+  await insertBooking(db, { date, startTime: '10:15', endTime: '11:15', locationId: vanDijk.location.id, dealerId: vanDijk.dealer.id, status: 'goedgekeurd', firstName: 'Joost', lastName: 'Dijkkant', licensePlate: 'HH222H' })
+
+  await loginAsAdmin(page, `/beheer/dag/${date}`)
+  const gomesBlock = page.getByRole('region', { name: /^Gomes,/ })
+  const vanDijkBlock = page.getByRole('region', { name: /^Van Dijk,/ })
+  await expect(gomesBlock.getByRole('list', { name: 'Ingepland' })).toContainText('Sanne de Boer')
+  await expect(vanDijkBlock.getByRole('list', { name: 'Ingepland' })).toContainText('Bram Jansen')
+  // Folded: no customers in view.
+  await expect(page.getByRole('link', { name: 'Fenna Gomeskant' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Joost Dijkkant' })).toHaveCount(0)
+  await page.screenshot({ path: `screenshots/beheer-dag-ingeklapt-${test.info().project.name}.png`, fullPage: true })
+
+  const toggle = vanDijkBlock.getByRole('button', { name: /Klanten en details tonen/ })
+  await expect(toggle).toContainText('1 klant')
+  await toggle.click()
+  await expect(vanDijkBlock.getByRole('button', { name: /Klanten en details verbergen/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('link', { name: 'Fenna Gomeskant' })).toHaveCount(0)
+  await page.screenshot({ path: `screenshots/beheer-dag-uitgeklapt-${test.info().project.name}.png`, fullPage: true })
+
+  // The customer opens the booking; back returns to the day with the same location unfolded.
+  await vanDijkBlock.getByRole('link', { name: 'Joost Dijkkant' }).click()
+  await expect(page).toHaveURL(/\/beheer\/boekingen\/\d+$/)
+  await expect(page.getByText('Joost Dijkkant').first()).toBeVisible()
+  await page.getByRole('link', { name: 'Terug naar de dag' }).click()
+  await expect(page).toHaveURL(new RegExp(`/beheer/dag/${date}$`))
+  await expect(vanDijkBlock.getByRole('link', { name: 'Joost Dijkkant' })).toBeVisible()
+  await expect(gomesBlock.getByRole('button', { name: /Klanten en details tonen/ })).toHaveAttribute('aria-expanded', 'false')
 })

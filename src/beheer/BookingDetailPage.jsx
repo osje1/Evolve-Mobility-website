@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import ActionButton from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import { ConfirmDialog, LoadState, MAIL_LABELS, MailFailedBadge, PageHeader, Panel, StatusBadge, inputClass, useAdminData, useFlash } from './ui.jsx'
@@ -43,6 +43,9 @@ function Row({ label, children }) {
 function BookingDetailPage() {
   const { id } = useParams()
   const detail = useAdminData(`/boekingen/${id}`)
+  // Opened from the day view: the back link returns there with the same location unfolded.
+  const routeState = useLocation().state
+  const fromDay = typeof routeState?.back === 'string' && /^\/beheer\/dag\/\d{4}-\d{2}-\d{2}$/.test(routeState.back) ? { path: routeState.back, open: routeState.open } : null
   const [flash, showFlash] = useFlash()
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState(null)
@@ -114,9 +117,15 @@ function BookingDetailPage() {
 
   return (
     <div>
-      <Link to="/beheer/boekingen" className="mb-4 inline-block text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
-        Naar alle boekingen
-      </Link>
+      {fromDay ? (
+        <Link to={fromDay.path} state={{ open: fromDay.open }} className="mb-4 inline-block text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+          Terug naar de dag
+        </Link>
+      ) : (
+        <Link to="/beheer/boekingen" className="mb-4 inline-block text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+          Naar alle boekingen
+        </Link>
+      )}
       <LoadState state={detail}>
         {(booking) => {
           const anonymized = Boolean(booking.anonymizedAt)

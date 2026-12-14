@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import ActionButton from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import LocationPicker from './LocationPicker.jsx'
@@ -346,9 +347,32 @@ function CustomerPresence({ customer, run, date }) {
   )
 }
 
-function LocationBlock({ location, data, run }) {
+// Who is planned at a location, in one short line per person, for the folded view.
+function PeopleSummary({ people }) {
+  if (people.length === 0) return <p className="text-sm text-ink-600">Nog niemand ingepland.</p>
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="Ingepland">
+      {people.map((person) => (
+        <li key={person.planningId} className="flex items-center gap-2 rounded-full border border-ink-100 bg-ink-50 py-1 pl-1 pr-3 text-sm">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-ink-950 text-xs font-semibold text-white" aria-hidden="true">
+            {person.letter ?? person.name.charAt(0)}
+          </span>
+          <span className="font-medium text-ink-950">{person.name}</span>
+          <span className={`text-xs font-semibold ${person.status === 'bevestigd' ? 'text-emerald-800' : 'text-flare-800'}`}>{PERSON_STATUS[person.status].toLowerCase()}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// One location of the day. Folded it shows the dealer, who is planned and the numbers; unfolded also the
+// settings, planning people and the customer list.
+function LocationBlock({ location, data, run, startOpen }) {
   const removeRef = useRef(null)
+  const detailsId = useId()
+  const [open, setOpen] = useState(startOpen)
   const booked = location.slots.reduce((sum, slot) => sum + slot.bookedCount, 0)
+  const customerCount = location.customers.length
   return (
     <Panel aria-label={`${location.dealer.name}, ${location.location.name}`} className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -368,11 +392,29 @@ function LocationBlock({ location, data, run }) {
           </ActionButton>
         )}
       </div>
+      <PeopleSummary people={location.people} />
       {location.overbooked.length > 0 && (
         <p role="alert" className="rounded-2xl border border-flare-200 bg-flare-50 p-3 text-sm text-flare-900">
           Om {location.overbooked.join(', ')} staan meer klanten dan er bevestigde trainers zijn.
         </p>
       )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border border-ink-200 bg-white px-4 py-2 text-left text-sm font-semibold text-ink-950 hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flare-600"
+      >
+        <span>
+          {open ? 'Klanten en details verbergen' : 'Klanten en details tonen'}
+          <span className="ml-2 font-normal text-ink-600">
+            {customerCount === 1 ? '1 klant' : `${customerCount} klanten`}
+          </span>
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-ink-600 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+      <div id={detailsId} className="grid gap-4">
       {!data.past && <LocationSettings key={JSON.stringify([location.breakEnabled, location.disabledSlots, location.active])} location={location} date={data.date} run={run} />}
 
       <section className="grid gap-2" aria-label="Ingepland">
@@ -417,7 +459,11 @@ function LocationBlock({ location, data, run }) {
               <li key={customer.id} className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 py-2.5 text-sm sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:items-center">
                 <span className="font-semibold tabular-nums">{customer.startTime}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <Link to={`/beheer/boekingen/${customer.id}`} className="font-medium text-ink-900 underline-offset-4 hover:underline">
+                  <Link
+                    to={`/beheer/boekingen/${customer.id}`}
+                    state={{ back: `/beheer/dag/${data.date}`, open: location.location.id }}
+                    className="rounded font-medium text-ink-900 underline decoration-ink-300 underline-offset-4 hover:decoration-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flare-500"
+                  >
                     {customer.firstName} {customer.lastName}
                   </Link>
                   {customer.licensePlateFormatted && <span className="whitespace-nowrap font-heading text-xs tracking-wider text-ink-600">{customer.licensePlateFormatted}</span>}
@@ -435,6 +481,8 @@ function LocationBlock({ location, data, run }) {
           </ul>
         )}
       </section>
+      </div>
+      )}
       <ConfirmDialog
         ref={removeRef}
         title="Locatie weghalen?"
@@ -451,11 +499,63 @@ function LocationBlock({ location, data, run }) {
   )
 }
 
-function AddLocation({ data, run }) {
+// Adding a location, and right away who works there: only people who are available that day and not planned
+// elsewhere, plus Oscar himself. The planning stays a concept until "Bevestigen", like any other planning.
+function AddLocation({ data, run, show }) {
   const [locationId, setLocationId] = useState('')
   const [breakEnabled, setBreakEnabled] = useState(true)
   const [open, setOpen] = useState(data.locations.length === 0)
+  const [choice, setChoice] = useState('')
+  const [fee, setFee] = useState('')
+  const [asDefault, setAsDefault] = useState(false)
+  const [feeError, setFeeError] = useState(null)
+  const personId = useId()
+  const candidates = data.available.filter((person) => !person.plannedLocationId)
+  const ownerFree = !data.owner.plannedLocationId
+  const chosen = candidates.find((person) => String(person.id) === choice)
   if (data.past) return null
+
+  function pick(value) {
+    setChoice(value)
+    setFeeError(null)
+    setAsDefault(false)
+    const person = candidates.find((item) => String(item.id) === value)
+    setFee(person ? centsToInput(person.defaultFeeCents) : '')
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    let cents
+    if (chosen) {
+      cents = parseEuroToCents(fee)
+      if (cents === null) {
+        setFeeError('Vul een geldig bedrag in, bijvoorbeeld 320 of 320,50.')
+        return
+      }
+    }
+    const vestigingId = Number(locationId)
+    const name = choice === 'eigenaar' ? 'U' : chosen?.name
+    const message = !choice
+      ? 'Locatie toegevoegd. Klanten van deze dealer kunnen deze dag nu boeken.'
+      : `Locatie toegevoegd en ${choice === 'eigenaar' ? 'u bent' : `${name} is`} ingepland. Klik op Bevestigen om het definitief te maken.`
+    const ok = await run(async () => {
+      const added = await adminApi(`/dag/${data.date}/locaties`, { method: 'POST', body: { vestigingId, pauzeAan: breakEnabled } })
+      if (!choice) return added
+      const body = choice === 'eigenaar' ? { vestigingId, opdrachtnemerId: null } : { vestigingId, opdrachtnemerId: Number(choice), vergoedingCenten: cents, alsStandaard: asDefault }
+      try {
+        return await adminApi(`/dag/${data.date}/planningen`, { method: 'POST', body })
+      } catch (error) {
+        // The location is there; show it, and the reason the person could not be planned.
+        show(added)
+        throw error
+      }
+    }, message)
+    if (ok) {
+      setLocationId('')
+      pick('')
+      setOpen(false)
+    }
+  }
   if (!open) {
     return (
       <ActionButton variant="secondary" onClick={() => setOpen(true)}>
@@ -465,21 +565,42 @@ function AddLocation({ data, run }) {
   }
   return (
     <Panel>
-      <form
-        className="grid gap-4"
-        aria-label="Locatie toevoegen"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          const ok = await run(() => adminApi(`/dag/${data.date}/locaties`, { method: 'POST', body: { vestigingId: Number(locationId), pauzeAan: breakEnabled } }), 'Locatie toegevoegd. Klanten van deze dealer kunnen deze dag nu boeken.')
-          if (ok) {
-            setLocationId('')
-            setOpen(false)
-          }
-        }}
-      >
+      <form className="grid gap-4" aria-label="Locatie toevoegen" onSubmit={submit}>
         <h2 className="text-lg font-semibold">Locatie toevoegen</h2>
         <p className="text-sm text-ink-600">Een locatie toevoegen zet deze dag open voor klanten van die dealer. Per dealer kan er één locatie per dag zijn.</p>
         <LocationPicker dealers={data.dealerOptions} value={locationId} onChange={setLocationId} />
+        <div className="grid gap-1">
+          <label htmlFor={personId} className="text-sm font-medium text-ink-700">
+            Opdrachtnemer
+          </label>
+          {candidates.length === 0 && !ownerFree ? (
+            <p className="text-sm text-ink-600">Er is deze dag niemand meer beschikbaar om in te plannen.</p>
+          ) : (
+            <>
+              <select id={personId} className={inputClass} value={choice} onChange={(event) => pick(event.target.value)}>
+                <option value="">Nog niemand</option>
+                {ownerFree && <option value="eigenaar">{OWNER_NAME} (uzelf)</option>}
+                {candidates.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.letter}. {person.name}
+                    {person.kind === 'loondienst' ? ' (loondienst)' : ''}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-ink-600">Alleen wie deze dag beschikbaar is en nog nergens staat ingepland.</p>
+            </>
+          )}
+        </div>
+        {chosen && (
+          <>
+            <FeeField label={`Vergoeding voor deze dag${chosen.kind === 'zzp' ? ' (excl. btw)' : ''}`} value={fee} onChange={setFee} error={feeError} />
+            <label className="flex items-center gap-2 text-sm text-ink-700">
+              <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={asDefault} onChange={(event) => setAsDefault(event.target.checked)} />
+              Maak dit de standaardvergoeding van {chosen.name}
+            </label>
+          </>
+        )}
+        <ErrorText error={feeError} />
         <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
           <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={breakEnabled} onChange={(event) => setBreakEnabled(event.target.checked)} />
           Lunchpauze van 30 minuten na het derde tijdslot
@@ -502,6 +623,8 @@ function AddLocation({ data, run }) {
 function DayViewPage() {
   const { date } = useParams()
   const state = useAdminData(`/dag/${date}`)
+  // Coming back from a customer: unfold the location that customer belongs to.
+  const reopen = useLocation().state?.open ?? null
   const [flashElement, flash] = useFlash()
   const [busy, setBusy] = useState(false)
   const [zeroNames, setZeroNames] = useState([])
@@ -569,7 +692,7 @@ function DayViewPage() {
             {data.past && <p className="text-sm text-ink-600">Deze dag ligt in het verleden. U kunt nog wel vergoedingen aanpassen.</p>}
             {data.locations.length === 0 && <p className="text-sm text-ink-600">Op deze dag staat nog niets in de agenda.</p>}
             {data.locations.map((location) => (
-              <LocationBlock key={location.location.id} location={location} data={data} run={run} />
+              <LocationBlock key={`${data.date}-${location.location.id}`} location={location} data={data} run={run} startOpen={reopen === location.location.id} />
             ))}
             {/* Stays in view at the bottom of the screen until everything is confirmed. */}
             {data.concepts > 0 && !data.past && (
@@ -582,7 +705,7 @@ function DayViewPage() {
                 </ActionButton>
               </div>
             )}
-            <AddLocation key={data.locations.length} data={data} run={run} />
+            <AddLocation key={`${data.date}-${data.locations.length}`} data={data} run={run} show={state.setData} />
             {!data.past && data.available.length > 0 && (
               <Panel>
                 <h2 className="text-base font-semibold">Beschikbaar op deze dag</h2>

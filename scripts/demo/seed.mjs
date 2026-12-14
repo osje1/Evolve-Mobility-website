@@ -195,7 +195,7 @@ await withDb(async (db) => {
   }
   const old = await book(day(-10), hoogland, 4)
   const fourAgo = await book(day(-4), kempen, 6)
-  await book(day(-4), vliet, 3)
+  const fourAgoVliet = await book(day(-4), vliet, 3)
   const twoAgo = await book(day(-2), vliet, 5)
   const today = await book(day(0), kempen, 6, { unchecked: [5] })
   await book(day(2), hoogland, 4)
@@ -204,28 +204,30 @@ await withDb(async (db) => {
   await book(day(6), hoogland, 6, { seats: 2 })
   await book(day(9), kempen, 2)
 
-  // Presence, registered by A on the day itself, and "Dag afronden".
+  // Presence, registered by the trainer on the day itself, and "Dag afronden".
   let signatures = 0
-  const register = async (date, time, booking, status) => {
+  const register = async (date, time, booking, status, trainer = a) => {
     clock = at(date, time)
     await call('POST', `/api/portal/presentie/${booking.id}`, {
-      cookie: a.cookie,
+      cookie: trainer.cookie,
       body: { sleutel: randomUUID().replaceAll('-', ''), status, handtekening: status === 'aanwezig' ? signaturePng(++signatures) : null },
     })
   }
-  const planningOf = async (date) => (await db.select().from(schema.plannings).where(eq(schema.plannings.date, date))).find((row) => row.contractorId === a.id)
-  const finish = async (date, time) => {
+  const planningOf = async (date, trainer) => (await db.select().from(schema.plannings).where(eq(schema.plannings.date, date))).find((row) => row.contractorId === trainer.id)
+  const finish = async (date, time, trainer = a) => {
     clock = at(date, time)
-    await call('POST', `/api/portal/dagen/${(await planningOf(date)).id}/afronden`, { cookie: a.cookie, body: {} })
+    await call('POST', `/api/portal/dagen/${(await planningOf(date, trainer)).id}/afronden`, { cookie: trainer.cookie, body: {} })
   }
   const REGISTERED_AT = ['09:05', '10:20', '11:35', '13:20', '14:35', '15:50']
-  const registerDay = async (date, rows, absent) => {
-    for (const [index, booking] of rows.entries()) await register(date, REGISTERED_AT[index], booking, absent.includes(index) ? 'niet_aanwezig' : 'aanwezig')
+  const registerDay = async (date, rows, absent, trainer = a) => {
+    for (const [index, booking] of rows.entries()) await register(date, REGISTERED_AT[index], booking, absent.includes(index) ? 'niet_aanwezig' : 'aanwezig', trainer)
   }
   await registerDay(day(-10), old, [2])
   await finish(day(-10), '16:00')
   await registerDay(day(-4), fourAgo, [3])
   await finish(day(-4), '17:05')
+  await registerDay(day(-4), fourAgoVliet, [], b)
+  await finish(day(-4), '14:50', b)
   await registerDay(day(-2), twoAgo, [1])
   await finish(day(-2), '16:40')
   // Today: two present with a signature, one not present, three still open.

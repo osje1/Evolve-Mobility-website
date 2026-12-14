@@ -21,7 +21,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | I. Presentie in het dashboard met PDF | gebouwd (pagina Presentie met filters en PDF, waarschuwing in Opruimen; API 3 tests, e2e in de presentietest) |
 | J. Authenticator en offline | gebouwd (authenticator in Account, wachtrij zonder internet, waarschuwing bij uitloggen; e2e 3) |
 | K. Demo-omgeving | klaar (scripts/demo: database evolve_demo, vulscript met fictieve data, demo-inloglinks alleen lokaal, `dev-api.mjs --demo`; API 6 tests) |
-| Controlerondes | ronde 1 en 2 gedaan, ronde 3 bezig; zie hieronder |
+| Controlerondes | klaar: ronde 4 vond niets meer, zie hieronder |
 
 ## Controlerondes
 
@@ -47,6 +47,13 @@ Opnieuw alle schermen, plus de PDF's uit de demo bekeken en de telefoontest via 
 - Opruimen: de uitleg noemt nu ook dat de handtekening wordt gewist.
 - Agenda koppelen: twee gelijktijdige eerste bezoeken (bijvoorbeeld twee tabbladen) maakten elk een eigen link, waarna de getoonde link soms al ongeldig was. Het aanmaken is nu atomair, met een API-test.
 - Telefoontest: `scripts/demo/telefoon.sh` toegevoegd en getest (portal en service worker via https, inloggen werkt, demolink geeft via de tunnel 404).
+
+### Ronde 3 (14 december 2026)
+Alle schermen opnieuw, in WebKit en Chromium op 390, 768 en 1440 px, als opdrachtnemer A en als eigenaar. Gevonden en opgelost:
+- Demo: Daan (B) had op dag -4 klanten bij Autogroep Vliet, maar geen presentie en geen afgeronde dag, waardoor het presentierapport alleen dagen van Sanne liet zien. De seed laat B die dag nu ook registreren en afronden.
+
+### Ronde 4 (14 december 2026)
+Volledige ronde opnieuw na de aanpassing: geen horizontale scroll, geen consolefouten, geen te kleine knoppen (behalve de bestaande navigatie van het dashboard, bewust ongewijzigd) en bij het bekijken van de screenshots geen afwijkingen. Hiermee zijn de controlerondes klaar.
 
 Lighthouse mobiel (productiebuild): home 99/100/100, dagoverzicht 99/100/100, Mijn vergoedingen 98/100/100, Agenda koppelen 98/100/100, inloggen 96/100/100 (Performance/Accessibility/Best Practices).
 

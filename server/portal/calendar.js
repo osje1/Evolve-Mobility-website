@@ -1,7 +1,7 @@
 // The personal calendar feed of a contractor: a long secret link that works without logging in. The token is
 // stored as a keyed hash (for the lookup) and encrypted (so the portal can show the same link again).
 // Renewing replaces it (the old link stops at once); blocking removes it.
-import { and, eq, gte } from 'drizzle-orm'
+import { and, eq, gte, isNull } from 'drizzle-orm'
 import { contractors, plannings } from '../db/schema.js'
 import { keyedHash, randomToken } from '../lib/crypto.js'
 import { decryptAccessCode, encryptAccessCode } from '../lib/accessCode.js'
@@ -29,10 +29,24 @@ async function storeToken(db, contractorId, now) {
   return token
 }
 
+// The first token, only when there is none yet. Two first visits at the same time (two tabs, a double load)
+// get the same token: the one that is stored first wins and the other reads it.
+async function firstToken(db, contractorId, now) {
+  const token = randomToken(32)
+  const [created] = await db
+    .update(contractors)
+    .set({ calendarTokenHash: keyedHash(token), calendarTokenEncrypted: encryptAccessCode(token), calendarFetchedAt: null, updatedAt: now })
+    .where(and(eq(contractors.id, contractorId), isNull(contractors.calendarTokenEncrypted)))
+    .returning({ id: contractors.id })
+  if (created) return token
+  const [row] = await db.select({ encrypted: contractors.calendarTokenEncrypted }).from(contractors).where(eq(contractors.id, contractorId))
+  return decryptAccessCode(row.encrypted)
+}
+
 // The links for "Agenda koppelen". The first visit makes the token.
 export async function calendarLinks(db, contractor, now) {
   let token = contractor.calendarTokenEncrypted ? decryptAccessCode(contractor.calendarTokenEncrypted) : null
-  if (!token) token = await storeToken(db, contractor.id, now)
+  if (!token) token = await firstToken(db, contractor.id, now)
   const [fresh] = await db.select({ fetchedAt: contractors.calendarFetchedAt }).from(contractors).where(eq(contractors.id, contractor.id))
   return { ...subscribeLinks(feedUrl(token)), connected: Boolean(fresh?.fetchedAt), fetchedAt: fresh?.fetchedAt ?? null }
 }

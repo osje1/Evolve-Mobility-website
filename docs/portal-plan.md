@@ -21,7 +21,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | I. Presentie in het dashboard met PDF | gebouwd (pagina Presentie met filters en PDF, waarschuwing in Opruimen; API 3 tests, e2e in de presentietest) |
 | J. Authenticator en offline | gebouwd (authenticator in Account, wachtrij zonder internet, waarschuwing bij uitloggen; e2e 3) |
 | K. Demo-omgeving | klaar (scripts/demo: database evolve_demo, vulscript met fictieve data, demo-inloglinks alleen lokaal, `dev-api.mjs --demo`; API 6 tests) |
-| Controlerondes | ronde 1 en 2 gedaan, zie hieronder |
+| Controlerondes | ronde 1 en 2 gedaan, ronde 3 bezig; zie hieronder |
 
 ## Controlerondes
 
@@ -38,6 +38,15 @@ Alle schermen doorgelopen met de demodata in WebKit en Chromium op 390, 768 en 1
 - Een scherm dat niet kon laden (zonder internet) liet de hele app leeg; nu een nette melding met "Opnieuw proberen".
 - Service worker: schermen die later worden geladen, werden zonder internet niet uit de opslag gehaald als de server `Vary: Origin` meestuurt. Opgelost; offline getest op de productiebuild (nooit geopend scherm, opnieuw openen zonder internet, automatisch versturen).
 - Niet aangepast: de menuknoppen van het bestaande dashboard zijn 36 pixels hoog. Dat is bestaande functionaliteit en geen onderdeel van de portal.
+
+### Ronde 2 (14 december 2026)
+Opnieuw alle schermen, plus de PDF's uit de demo bekeken en de telefoontest via de tunnel geprobeerd. Gevonden en opgelost:
+- PDF Mijn vergoedingen: bedragen zonder spatie ("€320,00"); de vaste spatie uit de bedragnotatie werd door de standaardlettertypen zonder breedte getekend.
+- PDF presentielijst: de locatie werd afgekapt; kolommen opnieuw verdeeld.
+- Profiel van een opdrachtnemer in het dashboard: statuslabel uitgerekt naast de knop Vergoedingen.
+- Opruimen: de uitleg noemt nu ook dat de handtekening wordt gewist.
+- Agenda koppelen: twee gelijktijdige eerste bezoeken (bijvoorbeeld twee tabbladen) maakten elk een eigen link, waarna de getoonde link soms al ongeldig was. Het aanmaken is nu atomair, met een API-test.
+- Telefoontest: `scripts/demo/telefoon.sh` toegevoegd en getest (portal en service worker via https, inloggen werkt, demolink geeft via de tunnel 404).
 
 Lighthouse mobiel (productiebuild): home 99/100/100, dagoverzicht 99/100/100, Mijn vergoedingen 98/100/100, Agenda koppelen 98/100/100, inloggen 96/100/100 (Performance/Accessibility/Best Practices).
 

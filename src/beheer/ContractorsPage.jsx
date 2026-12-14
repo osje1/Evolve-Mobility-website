@@ -260,10 +260,12 @@ export function ContractorDetailPage() {
         {(contractor) => (
           <div className="grid grid-cols-1 gap-6">
             <PageHeader title={`${contractor.name} (${contractor.letter})`}>
-              <StatusLabel status={contractor.status} />
-              <ActionButton to={`/beheer/vergoedingen?opdrachtnemer=${contractor.id}`} variant="secondary" size="sm">
-                Vergoedingen
-              </ActionButton>
+              <span className="flex items-center gap-3">
+                <StatusLabel status={contractor.status} />
+                <ActionButton to={`/beheer/vergoedingen?opdrachtnemer=${contractor.id}`} variant="secondary" size="sm">
+                  Vergoedingen
+                </ActionButton>
+              </span>
             </PageHeader>
             <Panel>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">

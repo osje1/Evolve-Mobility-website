@@ -16,7 +16,8 @@ const LOOKALIKE = { Ł: 'L', ł: 'l', Đ: 'D', đ: 'd', ı: 'i', Ħ: 'H', ħ: 'h
 // The standard PDF fonts only know the Western European characters. Anything else is written without
 // its accent (or as "?"), so a name never makes the PDF fail.
 export function safeText(font, value) {
-  const text = String(value ?? '')
+  // Non-breaking spaces (as in "€ 320,00" from Intl) are drawn without width by the standard fonts.
+  const text = String(value ?? '').replace(/[\u00a0\u202f]/g, ' ')
   let out = ''
   for (const char of text) {
     if (canEncode(font, char)) out += char

@@ -36,7 +36,8 @@ function CleanupPage() {
       <Panel className="max-w-2xl">
         <p className="text-ink-700">
           Van boekingen waarvan de afspraak langer geleden is dan het gekozen aantal maanden, worden naam, adres, e-mail, telefoon, kenteken, model,
-          opmerking, notitie en toelichting gewist. Datum, tijd, vestiging, dealer en status blijven bewaard.
+          opmerking, notitie, toelichting en de handtekening bij de presentie gewist. Datum, tijd, vestiging, dealer en status blijven
+          bewaard.
         </p>
         <label className="mt-5 grid max-w-xs gap-1.5 text-sm font-medium text-ink-700">
           Aantal maanden na de afspraakdatum

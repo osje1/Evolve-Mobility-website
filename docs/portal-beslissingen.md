@@ -56,6 +56,7 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **De dagelijkse taak draait om 16:00 UTC** (antwoord 14): 17:00 in de winter en 18:00 in de zomer. In één ronde worden eerst mislukte mails opnieuw verstuurd, daarna de herinneringen voor morgen, en daarna worden verlopen links opgeruimd. Het logboek voorkomt dubbele herinneringen, ook als de taak twee keer draait.
 - **Een mislukte mail blijft zichtbaar op Home in het dashboard** (antwoord 15), met de knop "Nu opnieuw versturen". Een mislukte herinnering voor een dag die al voorbij is, wordt niet meer getoond of opnieuw verstuurd; die heeft geen zin meer.
 - **Meldingen aanzetten** wordt pas gevraagd nadat de agenda is gekoppeld, op de pagina Agenda koppelen. Op een iPhone of iPad die de app nog niet op het beginscherm heeft, staat uitleg in plaats van een knop.
+- **De agendalink wordt in één stap aangemaakt.** Opent een opdrachtnemer Agenda koppelen voor het eerst in twee tabbladen tegelijk, dan krijgen beide dezelfde link. Zonder dit kon het ene tabblad een link tonen die het andere al had vervangen.
 - **Eén controle voor de geheime sleutel** van de dagelijkse taken (`server/lib/bearer.js`). De mailing en het portaal gebruiken dezelfde code; het gedrag van de mailing is niet veranderd.
 
 ## Presentie
@@ -83,3 +84,4 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Demo-inloglinks** werken alleen als het verzoek binnenkomt op `localhost` of `127.0.0.1`, op de database `evolve_demo`, en niet op Vercel. Via de tunnel voor de telefoon werken ze dus niet; daar log je in met het demowachtwoord.
 - **Pushmeldingen in de demo** gebruiken eigen sleutels in `.demo/` (niet in git), los van de sleutels die straks op Vercel komen.
 - **Fictieve klanten** hebben kentekens met een Q. Nederlandse kentekens bevatten nooit een Q, dus er kan geen echte auto bij horen.
+- **Testen op de eigen telefoon** (antwoord 17) gaat met `scripts/demo/telefoon.sh`. Dat maakt een productiebuild (nodig voor de app op het beginscherm, offline werken en push), start die op poort 4173 en opent een tijdelijke Cloudflare-tunnel met een willekeurig https-adres op trycloudflare.com. Er is geen Cloudflare-account voor nodig en het kost niets. Achter de tunnel zit alleen de demodatabase. De demo-inloglinks werken via de tunnel niet; op de telefoon log je in met het demowachtwoord. Het adres stopt zodra het script stopt.

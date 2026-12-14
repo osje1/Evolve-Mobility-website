@@ -36,16 +36,16 @@ export async function presencePdf(days, { from, to, dealerName }, now) {
     }
   }
   const columns = [
-    { label: 'Datum', width: 9 },
+    { label: 'Datum', width: 8 },
     { label: 'Geregistreerd', width: 9 },
-    { label: 'Locatie', width: 17 },
-    { label: 'Klant', width: 16 },
-    { label: 'Kenteken', width: 9 },
-    { label: 'Trainer', width: 14 },
+    { label: 'Locatie', width: 22 },
+    { label: 'Klant', width: 15 },
+    { label: 'Kenteken', width: 8 },
+    { label: 'Trainer', width: 13 },
     { label: 'Status', width: 10 },
     {
       label: 'Handtekening',
-      width: 16,
+      width: 15,
       draw(page, box, row) {
         const image = images.get(row.bookingId)
         if (!image) return false

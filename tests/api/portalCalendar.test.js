@@ -54,6 +54,14 @@ const feed = (url) => call(app, 'GET', new URL(url).pathname)
 const cron = (secret = SECRET) => call(app, 'GET', '/api/portal/cron', { headers: secret === null ? {} : { authorization: `Bearer ${secret}` } })
 
 describe('calendar feed', () => {
+  it('two first visits at the same time get the same working link', async () => {
+    const trainer = await newContractor(app, admin)
+    await plan(trainer)
+    const results = await Promise.all([links(trainer), links(trainer), links(trainer)])
+    expect(new Set(results.map((item) => item.feed)).size).toBe(1)
+    expect((await feed(results[0].feed)).status).toBe(200)
+  })
+
   it('works without logging in, with address and times, and without customer data, fee or concepts', async () => {
     const trainer = await newContractor(app, admin)
     await plan(trainer, { feeCents: 32123 })

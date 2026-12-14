@@ -45,7 +45,7 @@ function CustomerDetails({ customer }) {
         <div className="flex items-center justify-between gap-4">
           <dt className="text-ink-500">E-mail</dt>
           <dd className="min-w-0 break-all text-right">
-            <a href={`mailto:${customer.email}`} className="font-medium text-flare-700 underline underline-offset-4">
+            <a href={`mailto:${customer.email}`} className="inline-flex min-h-10 items-center font-medium text-flare-700 underline underline-offset-4">
               {customer.email}
             </a>
           </dd>
@@ -184,7 +184,7 @@ function DayPage() {
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           {day.dealerName}, {day.location.city}
         </h1>
-        <a href={mapsUrl(day.location)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-medium text-flare-700 underline underline-offset-4">
+        <a href={mapsUrl(day.location)} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-flare-700 underline underline-offset-4">
           {addressText(day.location)}
         </a>
         {day.location.directions && <p className="mt-2 text-sm text-ink-600">{day.location.directions}</p>}

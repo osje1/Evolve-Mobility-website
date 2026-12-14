@@ -20,8 +20,26 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | H. Presentie en handtekening | gebouwd (Aanwezig? Ja/Nee, handtekening, Dag afronden, registreren en aanpassen in de dagweergave; API 7 tests, e2e 1) |
 | I. Presentie in het dashboard met PDF | gebouwd (pagina Presentie met filters en PDF, waarschuwing in Opruimen; API 3 tests, e2e in de presentietest) |
 | J. Authenticator en offline | gebouwd (authenticator in Account, wachtrij zonder internet, waarschuwing bij uitloggen; e2e 3) |
-| K. Demo-omgeving | in aanbouw (scripts/demo: database evolve_demo, vulscript, demo-inloglinks, tests) |
-| Controlerondes | nog niet begonnen |
+| K. Demo-omgeving | klaar (scripts/demo: database evolve_demo, vulscript met fictieve data, demo-inloglinks alleen lokaal, `dev-api.mjs --demo`; API 6 tests) |
+| Controlerondes | ronde 1 en 2 gedaan, zie hieronder |
+
+## Controlerondes
+
+Demo starten: `node scripts/demo/seed.mjs` (vult evolve_demo opnieuw, met vandaag als ingeplande dag), dan `node scripts/dev-api.mjs --demo` en `npx vite --port 5173`. Demolinks: http://localhost:5173/api/demo/portal en http://localhost:5173/api/demo/beheer.
+
+### Ronde 1 (14 december 2026)
+Alle schermen doorgelopen met de demodata in WebKit en Chromium op 390, 768 en 1440 pixels (screenshots in `screenshots/controle/`), plus Lighthouse op mobiel en een offline-test op de productiebuild. Gevonden en opgelost:
+- Agenda koppelen: de lange agendalink maakte de pagina breder dan het scherm (tablet), waardoor het menu onderaan niet meer klikbaar was.
+- Opdrachtnemers in het dashboard: horizontaal scrollen op 390 pixels door de regel met telefoon en e-mail.
+- Dagweergave in het dashboard: klantregels op de telefoon ongelijk uitgelijnd en namen die afbraken; nu tijd en naam boven, aanwezigheid eronder.
+- Kentekens braken af in het presentierapport en de dagweergave.
+- Home in het dashboard: waarschuwing over dubbele sleutels in de lijst Agenda op een dag met twee locaties.
+- Te kleine tikvlakken in de portal: adreslink, e-mailadres van de klant, "Wachtwoord vergeten?".
+- Een scherm dat niet kon laden (zonder internet) liet de hele app leeg; nu een nette melding met "Opnieuw proberen".
+- Service worker: schermen die later worden geladen, werden zonder internet niet uit de opslag gehaald als de server `Vary: Origin` meestuurt. Opgelost; offline getest op de productiebuild (nooit geopend scherm, opnieuw openen zonder internet, automatisch versturen).
+- Niet aangepast: de menuknoppen van het bestaande dashboard zijn 36 pixels hoog. Dat is bestaande functionaliteit en geen onderdeel van de portal.
+
+Lighthouse mobiel (productiebuild): home 99/100/100, dagoverzicht 99/100/100, Mijn vergoedingen 98/100/100, Agenda koppelen 98/100/100, inloggen 96/100/100 (Performance/Accessibility/Best Practices).
 
 ## Hoe de site nu werkt
 

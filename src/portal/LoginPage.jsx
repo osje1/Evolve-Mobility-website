@@ -8,7 +8,7 @@ import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
 import AuthShell from './AuthShell.jsx'
 import { errorMessage, portalApi } from './portalApi.js'
 
-const linkClass = 'font-semibold text-flare-700 underline-offset-4 hover:underline'
+const linkClass = 'inline-flex min-h-11 items-center font-semibold text-flare-700 underline-offset-4 hover:underline'
 
 function LoginPage() {
   usePrivatePageMeta('Inloggen | Evolve Trainer')

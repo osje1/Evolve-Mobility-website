@@ -67,7 +67,7 @@ function TodayBlock({ day, kind, contractorId }) {
           href={mapsUrl(day.location)}
           target="_blank"
           rel="noreferrer"
-          className="mt-1 inline-block text-sm font-medium text-flare-700 underline underline-offset-4"
+          className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-flare-700 underline underline-offset-4"
         >
           {addressText(day.location)}
         </a>

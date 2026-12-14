@@ -116,9 +116,9 @@ export function ContractorsPage() {
         {(data) => {
           const shown = data.contractors.filter((row) => filter === 'alle' || row.kind === filter)
           return (
-            <div className="grid gap-6">
+            <div className="grid grid-cols-1 gap-6">
               <Invites invites={data.invites} onChanged={state.reload} flash={flash} />
-              <Panel className="grid gap-4">
+              <Panel className="grid grid-cols-1 gap-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <h2 className="text-lg font-semibold">Trainers ({data.contractors.length})</h2>
                   <label className="flex items-center gap-2 text-sm text-ink-700">
@@ -258,7 +258,7 @@ export function ContractorDetailPage() {
       {flashElement}
       <LoadState state={state}>
         {(contractor) => (
-          <div className="grid gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <PageHeader title={`${contractor.name} (${contractor.letter})`}>
               <StatusLabel status={contractor.status} />
               <ActionButton to={`/beheer/vergoedingen?opdrachtnemer=${contractor.id}`} variant="secondary" size="sm">

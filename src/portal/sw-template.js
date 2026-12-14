@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE)
-        return (await cache.match(SHELL)) ?? fetch(request)
+        return (await cache.match(SHELL, { ignoreVary: true })) ?? fetch(request)
       })(),
     )
     return
@@ -48,7 +48,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE)
-      return (await cache.match(request)) ?? fetch(request)
+      // ignoreVary: a server may answer with "Vary: Origin", and a script loaded later (dynamic import) is
+      // requested with other headers than when it was stored. The file names contain a hash, so the stored
+      // file is always the right one.
+      return (await cache.match(request, { ignoreVary: true })) ?? fetch(request)
     })(),
   )
 })

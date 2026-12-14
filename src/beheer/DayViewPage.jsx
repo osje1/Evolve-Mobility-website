@@ -295,7 +295,7 @@ function CustomerPresence({ customer, run, date }) {
   }
 
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
       <label className="sr-only" htmlFor={`presentie-${customer.id}`}>
         Aanwezigheid van {customer.firstName} {customer.lastName}
       </label>
@@ -414,18 +414,22 @@ function LocationBlock({ location, data, run }) {
         ) : (
           <ul className="divide-y divide-ink-100">
             {location.customers.map((customer) => (
-              <li key={customer.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                <span className="w-12 font-semibold tabular-nums">{customer.startTime}</span>
-                <Link to={`/beheer/boekingen/${customer.id}`} className="min-w-0 flex-1 font-medium text-ink-900 underline-offset-4 hover:underline">
-                  {customer.firstName} {customer.lastName}
-                  {customer.licensePlateFormatted && <span className="ml-2 whitespace-nowrap font-heading text-xs tracking-wider text-ink-600">{customer.licensePlateFormatted}</span>}
-                </Link>
-                {customer.pending && <StatusBadge status="te_controleren" />}
-                {data.date <= data.today ? (
-                  <CustomerPresence customer={customer} run={run} date={data.date} />
-                ) : (
-                  <span className="text-xs font-semibold text-ink-600">{PRESENCE_LABELS[customer.presence?.status ?? 'open']}</span>
-                )}
+              <li key={customer.id} className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 py-2.5 text-sm sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:items-center">
+                <span className="font-semibold tabular-nums">{customer.startTime}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link to={`/beheer/boekingen/${customer.id}`} className="font-medium text-ink-900 underline-offset-4 hover:underline">
+                    {customer.firstName} {customer.lastName}
+                  </Link>
+                  {customer.licensePlateFormatted && <span className="whitespace-nowrap font-heading text-xs tracking-wider text-ink-600">{customer.licensePlateFormatted}</span>}
+                  {customer.pending && <StatusBadge status="te_controleren" />}
+                </span>
+                <span className="col-start-2 sm:col-start-auto sm:justify-self-end">
+                  {data.date <= data.today ? (
+                    <CustomerPresence customer={customer} run={run} date={data.date} />
+                  ) : (
+                    <span className="text-xs font-semibold text-ink-600">{PRESENCE_LABELS[customer.presence?.status ?? 'open']}</span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -586,8 +590,8 @@ function DayViewPage() {
                   {data.available.map((person) => {
                     const at = data.locations.find((item) => item.location.id === person.plannedLocationId)
                     return (
-                      <li key={person.id} className="flex justify-between gap-3">
-                        <span>
+                      <li key={person.id} className="flex flex-wrap justify-between gap-x-3">
+                        <span className="whitespace-nowrap">
                           {person.letter}. {person.name}
                         </span>
                         <span className="text-ink-600">{at ? `ingepland bij ${at.dealer.name}` : 'nog vrij'}</span>

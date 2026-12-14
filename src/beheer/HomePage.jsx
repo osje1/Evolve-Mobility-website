@@ -66,7 +66,8 @@ function AgendaPanel({ data }) {
           {data.days.map((day) => {
             const booked = day.pending + day.approved
             return (
-              <li key={day.date}>
+              // Since a day can have more than one location, the date alone is not unique.
+              <li key={`${day.date}-${day.location.id ?? day.location.name}`}>
                 <Link to={`/beheer/dagplanning/${day.date}`} className={rowClass}>
                   <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="font-semibold text-ink-950 first-letter:uppercase">{dayLabel(day.date, data)}</span>

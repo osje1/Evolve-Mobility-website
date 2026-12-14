@@ -1,7 +1,7 @@
 // Messages to contractors about their plannings: mail (always) and push (when the app allows it).
 // Every message is a row in planning_meldingen first, so a mail that fails (for example because the daily
 // limit of Resend is reached) stays visible in the dashboard and is tried again; nothing disappears silently.
-import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, ne, or, sql } from 'drizzle-orm'
 import { contractors, planningNotices, plannings } from '../db/schema.js'
 import { amsterdamToInstant, addDays, todayInAmsterdam } from '../../shared/time.js'
 import { SHORT_NOTICE_HOURS } from '../../shared/portal.js'
@@ -72,14 +72,23 @@ export async function deliverNotices(db, ids, now) {
   return { sent, failed }
 }
 
-// Failed mails about days from today on are tried again (cron and the button in the dashboard).
+// Failed mails that still matter: everything except a reminder for a day that has passed (a changed fee
+// afterwards still has to reach the contractor).
+export function failedMailCondition(now) {
+  return and(
+    eq(planningNotices.status, 'mislukt'),
+    eq(planningNotices.channel, 'mail'),
+    or(gte(plannings.date, todayInAmsterdam(now)), ne(planningNotices.type, 'herinnering')),
+  )
+}
+
+// Failed mails are tried again (cron and the button in the dashboard).
 export async function retryFailedNotices(db, now) {
-  const today = todayInAmsterdam(now)
   const rows = await db
     .select({ id: planningNotices.id })
     .from(planningNotices)
     .innerJoin(plannings, eq(plannings.id, planningNotices.planningId))
-    .where(and(eq(planningNotices.status, 'mislukt'), eq(planningNotices.channel, 'mail'), gte(plannings.date, today)))
+    .where(failedMailCondition(now))
   return deliverNotices(
     db,
     rows.map((row) => row.id),

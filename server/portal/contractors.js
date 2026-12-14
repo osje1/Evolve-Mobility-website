@@ -4,6 +4,7 @@ import { contractors, dealers, locations, planningNotices, plannings } from '../
 import { daysInMonth, formatDateParts } from '../../shared/time.js'
 import { contractorName } from '../../shared/portal.js'
 import { formatMobile } from '../../shared/validation.js'
+import { failedMailCondition } from './notices.js'
 
 export function formatPhone(phone) {
   if (!phone) return ''
@@ -87,19 +88,20 @@ export async function feeOverview(db, { month, contractorId = null }) {
 }
 
 // Mails and pushes to contractors that did not go out, for the warning in the dashboard.
-export async function failedNotices(db, limit = 50) {
+export async function failedNotices(db, now, limit = 50) {
   const rows = await db
     .select({ notice: planningNotices, firstName: contractors.firstName, lastName: contractors.lastName, date: plannings.date })
     .from(planningNotices)
     .innerJoin(contractors, eq(contractors.id, planningNotices.contractorId))
     .innerJoin(plannings, eq(plannings.id, planningNotices.planningId))
-    .where(and(eq(planningNotices.status, 'mislukt'), eq(planningNotices.channel, 'mail')))
+    .where(failedMailCondition(now))
     .orderBy(desc(planningNotices.createdAt))
     .limit(limit)
   const [count] = await db
     .select({ count: sql`count(*)::int` })
     .from(planningNotices)
-    .where(and(eq(planningNotices.status, 'mislukt'), eq(planningNotices.channel, 'mail')))
+    .innerJoin(plannings, eq(plannings.id, planningNotices.planningId))
+    .where(failedMailCondition(now))
   return {
     count: count.count,
     items: rows.map((row) => ({

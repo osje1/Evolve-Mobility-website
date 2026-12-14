@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { LoadState, MailFailedBadge, PageHeader, Panel, StatusBadge, useAdminData } from './ui.jsx'
 import { formatDateLong, formatDateShort, formatInstant } from '../../shared/time.js'
+import PlanningMailWarning from './PlanningMailWarning.jsx'
 
 const linkClass = 'text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800'
 const rowClass =
@@ -238,6 +239,8 @@ function HomePage() {
                   note={mailing.paused ? 'Gepauzeerd' : 'Verstuurd van het maximum'}
                 />
               </div>
+
+              <PlanningMailWarning />
 
               {bookings.failedMails > 0 && (
                 <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">

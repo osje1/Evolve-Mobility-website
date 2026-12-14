@@ -8,6 +8,7 @@ import InstallHint from './InstallHint.jsx'
 import { portalApi } from './portalApi.js'
 import { CardLink, CopyText, Facts, PresenceBadge, SectionTitle, Skeleton, addressText, feeText, mapsUrl } from './ui.jsx'
 import { clearPortalCache, usePortalData, usePullToRefresh } from './usePortalData.js'
+import { usePresenceQueue, withQueued } from './presenceQueue.js'
 
 const QUICK_LINKS = [
   { to: '/portal/beschikbaarheid', label: 'Beschikbaarheid' },
@@ -51,7 +52,9 @@ function CalendarNotice({ onDismiss }) {
   )
 }
 
-function TodayBlock({ day, kind }) {
+function TodayBlock({ day, kind, contractorId }) {
+  const queue = usePresenceQueue(contractorId)
+  const customers = withQueued(day.customers, queue)
   return (
     <section aria-labelledby="vandaag" className="grid gap-3">
       <SectionTitle id="vandaag">Vandaag</SectionTitle>
@@ -90,14 +93,15 @@ function TodayBlock({ day, kind }) {
           <p className="mt-2 text-sm text-ink-600">Er hebben zich voor vandaag nog geen klanten ingeschreven.</p>
         ) : (
           <ul className="mt-2 divide-y divide-ink-100">
-            {day.customers.map((customer) => (
+            {customers.map((customer) => (
               <li key={customer.id}>
                 <Link
-                  to={`/portal/dag/${day.id}#klant-${customer.id}`}
+                  to={day.finalized || customer.presence === 'aanwezig' ? `/portal/dag/${day.id}#klant-${customer.id}` : `/portal/dag/${day.id}/klant/${customer.id}`}
                   className="flex min-h-14 items-center gap-3 rounded-xl px-1 py-2 hover:bg-ink-50 focus-visible:ring-inset"
                 >
                   <span className="w-12 shrink-0 font-heading text-sm font-semibold tabular-nums text-ink-950">{customer.startTime}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-900">{customer.name}</span>
+                  {customer.unsent && <span className="text-xs font-semibold text-flare-800">niet verstuurd</span>}
                   <PresenceBadge status={customer.presence} />
                 </Link>
               </li>
@@ -177,7 +181,7 @@ function HomePage() {
           <>
             {data.showCalendarNotice && <CalendarNotice onDismiss={dismissCalendar} />}
             <QuickLinks />
-            {data.todayPlanning && <TodayBlock day={data.todayPlanning} kind={data.kind} />}
+            {data.todayPlanning && <TodayBlock day={data.todayPlanning} kind={data.kind} contractorId={profile.id} />}
             <section aria-labelledby="vooruitblik" className="grid gap-3">
               <SectionTitle id="vooruitblik" count={data.upcoming.length}>
                 Vooruitblik

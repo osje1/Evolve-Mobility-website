@@ -1,5 +1,5 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Component, createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import LoginPage from './LoginPage.jsx'
 import SignupPage from './SignupPage.jsx'
 import { ForgotPasswordPage, ResetPasswordPage } from './PasswordPages.jsx'
@@ -34,6 +34,9 @@ const HomePage = lazy(() => import('./HomePage.jsx'))
 const AccountPage = lazy(() => import('./AccountPage.jsx'))
 const DayPage = lazy(() => import('./DayPage.jsx'))
 const AvailabilityPage = lazy(() => import('./AvailabilityPage.jsx'))
+const FeesPage = lazy(() => import('./FeesPage.jsx'))
+const CalendarPage = lazy(() => import('./CalendarPage.jsx'))
+const PresencePage = lazy(() => import('./PresencePage.jsx'))
 
 const ProfileContext = createContext(null)
 export const useProfile = () => useContext(ProfileContext)
@@ -76,7 +79,52 @@ function RequireSession({ children }) {
   return <ProfileContext.Provider value={{ profile: state.profile, setProfile: (profile) => setState({ status: 'ok', profile }) }}>{children}</ProfileContext.Provider>
 }
 
-const page = (element) => <Suspense fallback={<Skeleton />}>{element}</Suspense>
+// A screen that cannot be loaded (for example its script without internet, before the app is stored on
+// the phone) shows a plain message instead of an empty app.
+class PageBoundary extends Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div role="alert" className="grid gap-4 rounded-3xl border border-ink-100 bg-white p-6 shadow-base">
+        <h1 className="text-xl font-semibold">Deze pagina kon niet worden geladen</h1>
+        <p className="leading-relaxed text-ink-700">Controleer je internetverbinding en probeer het opnieuw. Wat je al hebt geregistreerd, blijft bewaard.</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-full bg-flare-700 px-6 text-sm font-semibold text-white shadow-raised transition-transform duration-150 ease-premium active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flare-500 focus-visible:ring-offset-2"
+            onClick={() => window.location.reload()}
+          >
+            Opnieuw proberen
+          </button>
+          <Link
+            to="/portal"
+            className="inline-flex min-h-12 items-center rounded-full border border-ink-300 px-6 text-sm font-semibold text-ink-900 transition-transform duration-150 ease-premium hover:bg-ink-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flare-500 focus-visible:ring-offset-2"
+          >
+            Naar home
+          </Link>
+        </div>
+      </div>
+    )
+  }
+}
+
+// A new boundary per address, so going to another screen tries again.
+function Page({ children }) {
+  const { pathname } = useLocation()
+  return (
+    <PageBoundary key={pathname}>
+      <Suspense fallback={<Skeleton />}>{children}</Suspense>
+    </PageBoundary>
+  )
+}
+
+const page = (element) => <Page>{element}</Page>
 
 function PortalApp() {
   return (
@@ -95,7 +143,10 @@ function PortalApp() {
       >
         <Route index element={page(<HomePage />)} />
         <Route path="dag/:id" element={page(<DayPage />)} />
+        <Route path="dag/:id/klant/:bookingId" element={page(<PresencePage />)} />
         <Route path="beschikbaarheid" element={page(<AvailabilityPage />)} />
+        <Route path="vergoedingen" element={page(<FeesPage />)} />
+        <Route path="agenda" element={page(<CalendarPage />)} />
         <Route path="account" element={page(<AccountPage />)} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Route>

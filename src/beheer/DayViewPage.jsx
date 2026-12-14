@@ -5,8 +5,9 @@ import { adminApi, errorMessage } from './adminApi.js'
 import LocationPicker from './LocationPicker.jsx'
 import { ConfirmDialog, LoadState, PageHeader, Panel, StatusBadge, inputClass, useAdminData, useFlash } from './ui.jsx'
 import { OWNER_NAME, PRESENCE_LABELS, formatEuro, parseEuroToCents } from '../../shared/portal.js'
-import { addDays, formatDateLong, formatDateShort } from '../../shared/time.js'
+import { addDays, formatDateLong, formatDateShort, formatInstant } from '../../shared/time.js'
 import { daySlots, formatSlot } from '../../shared/slots.js'
+import SignaturePad from '../ui/SignaturePad.jsx'
 
 const PERSON_STATUS = { concept: 'Nog niet bevestigd', bevestigd: 'Bevestigd' }
 
@@ -270,6 +271,81 @@ function LocationSettings({ location, date, run }) {
   )
 }
 
+// Presence of one customer, by Oscar: also after "Dag afronden". "Aanwezig" needs a signature, unless there
+// is one already. Changes by Oscar are marked as adjusted.
+function CustomerPresence({ customer, run, date }) {
+  const signRef = useRef(null)
+  const padRef = useRef(null)
+  const [signed, setSigned] = useState(false)
+  const [hint, setHint] = useState(false)
+  const current = customer.presence?.status ?? 'open'
+
+  function save(status, signature = null) {
+    return run(() => adminApi(`/presentie/${customer.id}`, { method: 'POST', body: { status, handtekening: signature } }), `Aanwezigheid van ${customer.firstName} ${customer.lastName} opgeslagen.`)
+  }
+
+  function choose(status) {
+    if (status === current) return
+    if (status === 'aanwezig' && !customer.presence?.hasSignature) {
+      setSigned(false)
+      signRef.current?.open()
+      return
+    }
+    save(status)
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <label className="sr-only" htmlFor={`presentie-${customer.id}`}>
+        Aanwezigheid van {customer.firstName} {customer.lastName}
+      </label>
+      <select id={`presentie-${customer.id}`} className={`${inputClass} w-auto py-1.5`} value={current} onChange={(event) => choose(event.target.value)}>
+        {Object.entries(PRESENCE_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {customer.presence?.hasSignature && (
+        <a href={`/api/beheer/presentie/${customer.id}/handtekening`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-flare-700 underline underline-offset-4">
+          Handtekening
+        </a>
+      )}
+      {customer.presence?.registeredAt && (
+        <span className="text-xs text-ink-500">
+          {formatInstant(customer.presence.registeredAt)}
+          {customer.presence.registeredBy ? `, ${customer.presence.registeredBy}` : ''}
+          {customer.presence.adjusted ? ', aangepast door beheer' : ''}
+        </span>
+      )}
+      <ConfirmDialog
+        ref={signRef}
+        title={`Handtekening van ${customer.firstName} ${customer.lastName}`}
+        confirmLabel="Opslaan als aanwezig"
+        onConfirm={async () => {
+          if (!signed) {
+            setHint(true)
+            return
+          }
+          const png = padRef.current.toPng()
+          signRef.current?.close()
+          await save('aanwezig', png)
+        }}
+      >
+        <p className="text-sm text-ink-600">{formatDateLong(date)}. Laat de klant hieronder tekenen.</p>
+        <SignaturePad ref={padRef} label={`Handtekening van ${customer.firstName} ${customer.lastName}`} onChange={(isEmpty) => {
+            setSigned(!isEmpty)
+            if (!isEmpty) setHint(false)
+          }} className="h-48" />
+        {hint && <p role="alert" className="text-sm font-medium text-red-700">Er staat nog geen handtekening.</p>}
+        <button type="button" className="justify-self-start text-sm font-semibold text-ink-700 underline underline-offset-4" onClick={() => padRef.current.clear()}>
+          Wissen
+        </button>
+      </ConfirmDialog>
+    </span>
+  )
+}
+
 function LocationBlock({ location, data, run }) {
   const removeRef = useRef(null)
   const booked = location.slots.reduce((sum, slot) => sum + slot.bookedCount, 0)
@@ -312,10 +388,26 @@ function LocationBlock({ location, data, run }) {
 
       <section className="grid gap-2" aria-label="Klanten">
         <h3 className="text-base font-semibold">Klanten ({location.customers.length})</h3>
-        {location.report && (
-          <p className="text-sm text-emerald-800">
-            Dag afgerond door {location.report.finalizedBy}.
-          </p>
+        {data.date <= data.today && (
+          <div className="flex flex-wrap items-center gap-3">
+            {location.report ? (
+              <>
+                <p className="text-sm text-emerald-800">
+                  Dag afgerond op {formatInstant(location.report.finalizedAt)} door {location.report.finalizedBy}.
+                </p>
+                <ActionButton size="sm" variant="secondary" to={`/beheer/presentie?van=${data.date}&tot=${data.date}&dealer=${location.dealer.id}&vestiging=${location.location.id}`}>
+                  Presentierapport
+                </ActionButton>
+                <ActionButton size="sm" variant="ghost" onClick={() => run(() => adminApi(`/dag/${data.date}/locaties/${location.location.id}/heropenen`, { method: 'POST', body: {} }), 'De dag is weer open.')}>
+                  Heropenen
+                </ActionButton>
+              </>
+            ) : (
+              <ActionButton size="sm" variant="secondary" onClick={() => run(() => adminApi(`/dag/${data.date}/locaties/${location.location.id}/afronden`, { method: 'POST', body: {} }), 'Dag afgerond. Het presentierapport staat onder Presentie.')}>
+                Dag afronden
+              </ActionButton>
+            )}
+          </div>
         )}
         {location.customers.length === 0 ? (
           <p className="text-sm text-ink-600">Nog geen klanten.</p>
@@ -326,10 +418,14 @@ function LocationBlock({ location, data, run }) {
                 <span className="w-12 font-semibold tabular-nums">{customer.startTime}</span>
                 <Link to={`/beheer/boekingen/${customer.id}`} className="min-w-0 flex-1 font-medium text-ink-900 underline-offset-4 hover:underline">
                   {customer.firstName} {customer.lastName}
-                  {customer.licensePlateFormatted && <span className="ml-2 font-heading text-xs tracking-wider text-ink-600">{customer.licensePlateFormatted}</span>}
+                  {customer.licensePlateFormatted && <span className="ml-2 whitespace-nowrap font-heading text-xs tracking-wider text-ink-600">{customer.licensePlateFormatted}</span>}
                 </Link>
                 {customer.pending && <StatusBadge status="te_controleren" />}
-                <span className="text-xs font-semibold text-ink-600">{PRESENCE_LABELS[customer.presence?.status ?? 'open']}</span>
+                {data.date <= data.today ? (
+                  <CustomerPresence customer={customer} run={run} date={data.date} />
+                ) : (
+                  <span className="text-xs font-semibold text-ink-600">{PRESENCE_LABELS[customer.presence?.status ?? 'open']}</span>
+                )}
               </li>
             ))}
           </ul>

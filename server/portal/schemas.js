@@ -124,6 +124,11 @@ export const pushSchema = z.object({
 
 export const pushRemoveSchema = z.object({ endpoint: z.string().max(1000) })
 
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+function isPng(dataUrl) {
+  return Buffer.from(dataUrl.slice('data:image/png;base64,'.length, 'data:image/png;base64,'.length + 12), 'base64').subarray(0, 8).equals(PNG_MAGIC)
+}
+
 // Presence: the app sends a key per registration, so a repeated request is stored once.
 export const presenceSchema = z.object({
   sleutel: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Ongeldige sleutel.'),
@@ -133,6 +138,7 @@ export const presenceSchema = z.object({
     .string()
     .max(400000, 'De handtekening is te groot.')
     .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'Ongeldige handtekening.')
+    .refine(isPng, 'Ongeldige handtekening.')
     .nullish(),
   // When it happened on the phone (ISO), for registrations sent later without internet.
   tijdstip: z.string().datetime({ offset: true }).nullish(),

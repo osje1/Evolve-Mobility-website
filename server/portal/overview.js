@@ -7,7 +7,7 @@
 import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm'
 import { bookings, brands, contractors, plannings } from '../db/schema.js'
 import { planningQuery, toPlanningView } from './planningData.js'
-import { presenceForBookings, presenceDaysOf } from './presence.js'
+import { finalizeDay, presenceForBookings, presenceDaysOf } from './presence.js'
 import { HOLDING_STATUSES, BOOKING_STATUS } from '../../shared/config.js'
 import { OWNER_NAME, contractorName, customerVisibility, pastWindowStart } from '../../shared/portal.js'
 import { normalizeTime, todayInAmsterdam } from '../../shared/time.js'
@@ -188,4 +188,12 @@ export async function contractorDay(db, contractor, planningId, now) {
 
 export async function dismissCalendarNotice(db, contractor, now) {
   await db.update(contractors).set({ calendarNoticeDismissedAt: now }).where(eq(contractors.id, contractor.id))
+}
+
+// "Dag afronden" by the contractor: only his own confirmed day, from the day itself on. Returns the day.
+export async function finalizeContractorDay(db, contractor, planningId, now) {
+  const [row] = await db.select().from(plannings).where(and(eq(plannings.id, planningId), eq(plannings.contractorId, contractor.id), eq(plannings.status, 'bevestigd')))
+  if (!row) throw new OverviewError(404, 'not_found', 'Deze dag staat niet (meer) in je planning.')
+  await finalizeDay(db, { contractor }, row.date, row.locationId, now)
+  return contractorDay(db, contractor, planningId, now)
 }

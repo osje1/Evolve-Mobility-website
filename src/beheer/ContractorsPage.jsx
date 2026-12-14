@@ -106,7 +106,11 @@ export function ContractorsPage() {
   const [filter, setFilter] = useState('alle')
   return (
     <div>
-      <PageHeader title="Opdrachtnemers" />
+      <PageHeader title="Opdrachtnemers">
+        <ActionButton to="/beheer/vergoedingen" variant="secondary" size="sm">
+          Vergoedingen per maand
+        </ActionButton>
+      </PageHeader>
       {flashElement}
       <LoadState state={state}>
         {(data) => {
@@ -257,6 +261,9 @@ export function ContractorDetailPage() {
           <div className="grid gap-6">
             <PageHeader title={`${contractor.name} (${contractor.letter})`}>
               <StatusLabel status={contractor.status} />
+              <ActionButton to={`/beheer/vergoedingen?opdrachtnemer=${contractor.id}`} variant="secondary" size="sm">
+                Vergoedingen
+              </ActionButton>
             </PageHeader>
             <Panel>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">

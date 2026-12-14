@@ -5,6 +5,7 @@ import { ConfirmDialog, LoadState, PageHeader, Panel, inputClass, useAdminData, 
 import { formatDateLong } from '../../shared/time.js'
 import { DEFAULT_CLEANUP_MONTHS } from '../../shared/config.js'
 import MailingCleanupPanel from './mailing/MailingCleanupPanel.jsx'
+import PresencePdfWarning from './PresencePdfWarning.jsx'
 
 function CleanupPage() {
   const [months, setMonths] = useState(DEFAULT_CLEANUP_MONTHS)
@@ -42,6 +43,7 @@ function CleanupPage() {
           <input type="number" min={1} max={120} className={inputClass} value={Number.isNaN(months) ? '' : months} onChange={(event) => setMonths(event.target.valueAsNumber)} />
         </label>
         {!valid && <p className="mt-2 text-sm font-medium text-red-700">Kies een aantal tussen 1 en 120.</p>}
+        {valid && <PresencePdfWarning months={months} />}
         <LoadState state={preview}>
           {(data) => (
             <div className="mt-5">

@@ -14,13 +14,13 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | B. Webapp-basis en homescherm | klaar (manifest, icoon, startschermen, service worker met melding nieuwe versie, uitleg beginscherm, Vandaag/Vooruitblik/Verleden, dagpagina met privacyregels in de backend; API 9 tests, e2e ook in WebKit en op tabletformaat) |
 | C. Beschikbaarheid | klaar (losse dagen, meerdere dagen, periode, herhalend per weekdag; intrekken geblokkeerd op ingeplande dagen; unit 6, API 4, e2e 1 op 4 formaten) |
 | D. Dagweergave en inplannen | klaar (dagweergave in het dashboard met locaties, beschikbare mensen, inplannen met vergoeding, verplaatsen, annuleren, bevestigen met projectnummers en vraag bij € 0,00; knop Dagweergave in de agenda; API 13 tests, e2e 1 op mobiel en desktop) |
-| E. Vergoeding en projectnummer | nog niet begonnen |
-| F. Agendafeed, mail met .ics, herinnering, push | nog niet begonnen |
-| G. Klantgegevens in de portal | nog niet begonnen |
-| H. Presentie en handtekening | nog niet begonnen |
-| I. Presentie in het dashboard met PDF | nog niet begonnen |
-| J. Authenticator en offline | nog niet begonnen |
-| K. Demo-omgeving | nog niet begonnen |
+| E. Vergoeding en projectnummer | gebouwd (Mijn vergoedingen met PDF, dashboardpagina Vergoedingen per maand en opdrachtnemer; API 5 tests, e2e 2) |
+| F. Agendafeed, mail met .ics, herinnering, push | gebouwd (pagina Agenda koppelen per agenda-app, nieuwe link, dagelijkse taak 16:00 UTC met herinnering en opnieuw versturen, pushmeldingen, waarschuwing mislukte mails op Home; API 7 tests, e2e 1) |
+| G. Klantgegevens in de portal | gebouwd (privacyregels zaten al in B; e2e 2 tests op 6 en 8 dagen) |
+| H. Presentie en handtekening | gebouwd (Aanwezig? Ja/Nee, handtekening, Dag afronden, registreren en aanpassen in de dagweergave; API 7 tests, e2e 1) |
+| I. Presentie in het dashboard met PDF | gebouwd (pagina Presentie met filters en PDF, waarschuwing in Opruimen; API 3 tests, e2e in de presentietest) |
+| J. Authenticator en offline | gebouwd (authenticator in Account, wachtrij zonder internet, waarschuwing bij uitloggen; e2e 3) |
+| K. Demo-omgeving | in aanbouw (scripts/demo: database evolve_demo, vulscript, demo-inloglinks, tests) |
 | Controlerondes | nog niet begonnen |
 
 ## Hoe de site nu werkt

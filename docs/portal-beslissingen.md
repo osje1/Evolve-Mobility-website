@@ -40,3 +40,46 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Vergoeding van € 0,00** vraagt bij bevestigen eerst "Vergoeding is € 0,00, klopt dat?", met de namen erbij.
 - **Vergoeding achteraf aanpassen** kan ook voor dagen in het verleden; de trainer krijgt dan een melding. Zo'n melding krijgt nooit de vermelding "op korte termijn", want die geldt alleen voor dagen die nog moeten komen.
 - **Overboekt** (meer klanten in een tijdslot dan bevestigde trainers, bijvoorbeeld na een annulering) wordt in de dagweergave als waarschuwing getoond; er wordt nooit automatisch een klant verplaatst of geannuleerd.
+
+## Vergoedingen
+- **Alleen bevestigde dagen tellen mee.** Concepten en geannuleerde dagen staan niet in Mijn vergoedingen, het dashboardoverzicht of de PDF. Oscar zelf komt er nooit in voor.
+- **De opdrachtnemer komt altijd uit de sessie.** De route voor Mijn vergoedingen en de PDF negeert elk ander id in het verzoek, dus niemand kan de vergoedingen of projectnummers van een ander opvragen.
+- **PDF met pdf-lib en de standaardlettertypen** (geen lettertypebestanden nodig op de server). Tekens die die lettertypen niet kennen, worden zonder accent geschreven (bijvoorbeeld Ł wordt L), zodat een naam de PDF nooit laat mislukken.
+- **Logo in de PDF** is een donkere versie van het echte logo, gemaakt met `scripts/pdf-logo.mjs` en opgeslagen als JS-bestand. Zo neemt de Vercel-functie het altijd mee.
+- **Zzp'ers zien "excl. btw"** bij elk bedrag en in de PDF (antwoord 9). Loondienst ziet alleen het bedrag.
+- **Dashboard:** een pagina Vergoedingen (via Opdrachtnemers), met filters op maand en opdrachtnemer in het adres. Zo kan Oscar een gefilterde weergave bewaren of terugvinden.
+
+## Agenda, herinnering en meldingen
+- **De agendafeed toont ook de afgelopen 90 dagen.** Een gekoppelde agenda houdt zo de gewerkte dagen van de laatste maanden, zonder dat de feed elk jaar langer wordt.
+- **De link werkt alleen voor een actieve opdrachtnemer.** Na blokkeren of na "Nieuwe link maken" geeft de oude link direct "niet gevonden". De link staat alleen als sleutel-hash en versleuteld in de database.
+- **"Je agenda is gekoppeld"** verschijnt zodra een agenda de feed één keer heeft opgehaald. Het moment wordt hooguit eens per uur opgeslagen. Een nieuwe link zet dit terug, want de agenda moet dan opnieuw worden gekoppeld.
+- **De dagelijkse taak draait om 16:00 UTC** (antwoord 14): 17:00 in de winter en 18:00 in de zomer. In één ronde worden eerst mislukte mails opnieuw verstuurd, daarna de herinneringen voor morgen, en daarna worden verlopen links opgeruimd. Het logboek voorkomt dubbele herinneringen, ook als de taak twee keer draait.
+- **Een mislukte mail blijft zichtbaar op Home in het dashboard** (antwoord 15), met de knop "Nu opnieuw versturen". Een mislukte herinnering voor een dag die al voorbij is, wordt niet meer getoond of opnieuw verstuurd; die heeft geen zin meer.
+- **Meldingen aanzetten** wordt pas gevraagd nadat de agenda is gekoppeld, op de pagina Agenda koppelen. Op een iPhone of iPad die de app nog niet op het beginscherm heeft, staat uitleg in plaats van een knop.
+- **Eén controle voor de geheime sleutel** van de dagelijkse taken (`server/lib/bearer.js`). De mailing en het portaal gebruiken dezelfde code; het gedrag van de mailing is niet veranderd.
+
+## Presentie
+- **De handtekening moet een echte PNG-afbeelding zijn.** De server controleert dit en weigert de rest, zodat een kapotte afbeelding nooit de PDF laat mislukken. Mocht het toch misgaan, dan staat er in de PDF "kon niet worden getoond" en wordt de PDF wel gemaakt.
+- **Nog niet verstuurd (antwoord 8).** Registraties zonder verbinding worden op de telefoon bewaard, per account, en automatisch verstuurd zodra er weer verbinding is (en elke 30 seconden). Elke registratie heeft een eigen sleutel, dus opnieuw versturen geeft nooit een dubbele registratie. Het tijdstip van de telefoon wordt meegestuurd; de server accepteert dat alleen als het op de dag zelf ligt.
+- **"Dag afronden"** kan vanaf de dag zelf. Het is geblokkeerd zolang er iets nog niet verstuurd is, en vooraf staat erbij welke klanten nog geen status hebben.
+- **Oscar registreert of wijzigt in de dagweergave** (antwoord 7a), ook na "Dag afronden". De regel krijgt dan "aangepast door beheer", en in de PDF een sterretje met uitleg. Oscar kan een afgeronde dag ook weer openen.
+
+## Presentie in het dashboard
+- **Menu-item Presentie** in het dashboard, direct na Opdrachtnemers. Alleen afgeronde dagen staan erin, met filters op periode, dealer en trainer in het adres.
+- **De PDF wordt in liggend formaat gemaakt**, zodat de handtekening per regel goed zichtbaar is. Telefoon, e-mail, vergoeding en projectnummer staan er nooit in.
+- **Opruimen waarschuwt** (antwoord 20) als er afgeronde dagen in de op te ruimen periode zitten waarvan nog nooit een PDF is gedownload. Die controle is een aparte vraag aan de server, zodat het bestaande Opruimen precies hetzelfde blijft werken. Bij het opruimen van een boeking wordt ook de handtekening gewist; de status (aanwezig of niet) blijft bewaard, zonder naam.
+
+## Authenticator en offline
+- **Authenticator in Account**, niet verplicht. Instellen met een QR-code, een link die de app op dezelfde telefoon opent, of de sleutel met de hand. Activeren met een eerste code; uitzetten vraagt het wachtwoord. Daarna vraagt het inloggen na het wachtwoord om een code.
+- **Uitloggen met registraties die nog niet verstuurd zijn** vraagt eerst of je zeker bent, want die registraties staan alleen op de telefoon en gaan bij uitloggen verloren. Standaardkeuze is "Niet uitloggen".
+
+## Volgorde van de commits
+- **E tot en met J staan in één commit.** De onderdelen delen dezelfde routebestanden (`server/routes/portal.js`, `server/routes/portalAdmin.js`) en meldingencode. Een losse commit per onderdeel zou tussenversies opleveren die niet werken of waarvan de tests niet slagen. In het commitbericht staat per onderdeel wat er is gebouwd.
+
+## Demo-omgeving (tijdelijk)
+- **Alle democode staat in `scripts/demo/`**, plus de optie `--demo` in `scripts/dev-api.mjs`. Bij het live zetten (stap 8a) gaan die map en die optie eruit; verder hoeft er niets te worden verwijderd. Een test controleert dat geen enkel bestand van de live site naar de democode verwijst.
+- **Database `evolve_demo`** (antwoord 16). Het script weigert elke andere databasenaam. Om de database aan te maken is een verbinding met een andere database nodig; daarvoor wordt `evolve_test` gebruikt, nooit `neondb`.
+- **Mails in de demo** worden alleen opgeslagen in `.mail-outbox/demo`. De sleutels voor de mailservice worden in het demoproces gewist, zodat er technisch geen mail naar buiten kan.
+- **Demo-inloglinks** werken alleen als het verzoek binnenkomt op `localhost` of `127.0.0.1`, op de database `evolve_demo`, en niet op Vercel. Via de tunnel voor de telefoon werken ze dus niet; daar log je in met het demowachtwoord.
+- **Pushmeldingen in de demo** gebruiken eigen sleutels in `.demo/` (niet in git), los van de sleutels die straks op Vercel komen.
+- **Fictieve klanten** hebben kentekens met een Q. Nederlandse kentekens bevatten nooit een Q, dus er kan geen echte auto bij horen.

@@ -11,6 +11,8 @@ const BookingsPage = lazy(() => import('./BookingsPage.jsx'))
 const BookingDetailPage = lazy(() => import('./BookingDetailPage.jsx'))
 const DayPlanPage = lazy(() => import('./DayPlanPage.jsx'))
 const DayViewPage = lazy(() => import('./DayViewPage.jsx'))
+const FeesPage = lazy(() => import('./FeesPage.jsx'))
+const PresenceReportPage = lazy(() => import('./PresenceReportPage.jsx'))
 const DealersPage = lazy(() => import('./DealersPage.jsx'))
 const MailingPage = lazy(() => import('./mailing/MailingPage.jsx'))
 const CleanupPage = lazy(() => import('./CleanupPage.jsx'))
@@ -74,6 +76,8 @@ function AdminApp() {
         <Route path="dealers" element={<Suspense fallback={null}><DealersPage /></Suspense>} />
         <Route path="mailing/*" element={<Suspense fallback={null}><MailingPage /></Suspense>} />
         <Route path="opdrachtnemers" element={<Suspense fallback={null}><ContractorsPage /></Suspense>} />
+        <Route path="presentie" element={<Suspense fallback={null}><PresenceReportPage /></Suspense>} />
+        <Route path="vergoedingen" element={<Suspense fallback={null}><FeesPage /></Suspense>} />
         <Route path="opdrachtnemers/:id" element={<Suspense fallback={null}><ContractorDetailPage /></Suspense>} />
         <Route path="opruimen" element={<Suspense fallback={null}><CleanupPage /></Suspense>} />
         <Route path="beveiliging" element={<Suspense fallback={null}><SecurityPage /></Suspense>} />

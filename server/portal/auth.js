@@ -1,6 +1,7 @@
 // Portal accounts: invitations, sign up, login (password and optional authenticator code), sessions that
 // last 30 days after the last use, password reset, blocking. Tokens are random (32 bytes) and stored only
 // as a keyed hash, as in the dashboard login.
+import QRCode from 'qrcode'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { contractorInvites, contractorSessions, contractorTokens, contractors, pushSubscriptions } from '../db/schema.js'
 import { keyedHash, randomToken } from '../lib/crypto.js'
@@ -315,7 +316,9 @@ export async function changePassword(db, contractor, { currentPassword, password
 export async function startTotpSetup(db, contractor, now) {
   const secret = generateSecret()
   await db.update(contractors).set({ totpPendingEncrypted: encryptAccessCode(secret), updatedAt: now }).where(eq(contractors.id, contractor.id))
-  return { secret, uri: otpauthUri({ secret, account: contractor.email, issuer: 'Evolve Trainer' }) }
+  const uri = otpauthUri({ secret, account: contractor.email, issuer: 'Evolve Trainer' })
+  const svg = await QRCode.toString(uri, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0A0B0E', light: '#FFFFFF' } })
+  return { secret, uri, qr: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}` }
 }
 
 export async function confirmTotpSetup(db, contractor, code, now) {

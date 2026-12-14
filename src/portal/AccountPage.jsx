@@ -6,6 +6,8 @@ import { TextField } from '../ui/Field.jsx'
 import { PASSWORD_MIN_LENGTH } from '../../shared/portal.js'
 import { useProfile } from './PortalApp.jsx'
 import { errorMessage, fieldErrorsOf, portalApi } from './portalApi.js'
+import { clearQueue, pendingCount } from './presenceQueue.js'
+import { CopyText } from './ui.jsx'
 import { clearPortalCache } from './usePortalData.js'
 
 const EMPTY = { huidigWachtwoord: '', wachtwoord: '', wachtwoordHerhalen: '' }
@@ -51,19 +53,196 @@ function ChangePassword() {
   )
 }
 
-async function logout() {
+// Optional second step at login: a code from an authenticator app. Set up with a QR code (or the key by
+// hand), confirmed with a first code; turning it off asks for the password.
+function Authenticator() {
+  const { profile, setProfile } = useProfile()
+  const [setup, setSetup] = useState(null)
+  const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
+  const [disabling, setDisabling] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [done, setDone] = useState(null)
+
+  async function run(action) {
+    setBusy(true)
+    setError(null)
+    setDone(null)
+    try {
+      await action()
+    } catch (caught) {
+      setError(errorMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const start = () =>
+    run(async () => {
+      setSetup(await portalApi('/authenticator/instellen', { method: 'POST', body: {} }))
+      setCode('')
+    })
+
+  const confirm = (event) => {
+    event.preventDefault()
+    run(async () => {
+      await portalApi('/authenticator/bevestigen', { method: 'POST', body: { code } })
+      setSetup(null)
+      setProfile({ ...profile, authenticator: true })
+      setDone('De authenticator staat aan. Bij het inloggen vragen we voortaan ook een code uit de app.')
+    })
+  }
+
+  const disable = (event) => {
+    event.preventDefault()
+    run(async () => {
+      await portalApi('/authenticator/uitzetten', { method: 'POST', body: { wachtwoord: password } })
+      setPassword('')
+      setDisabling(false)
+      setProfile({ ...profile, authenticator: false })
+      setDone('De authenticator staat uit. Je logt weer in met alleen je wachtwoord.')
+    })
+  }
+
+  return (
+    <Card as="section" className="grid grid-cols-1 gap-4" aria-labelledby="authenticator-titel">
+      <h2 id="authenticator-titel" className="text-lg font-semibold">
+        Authenticator-app
+      </h2>
+      <p className="text-sm leading-relaxed text-ink-600">
+        Extra beveiliging, niet verplicht. Na je wachtwoord vul je dan een code van 6 cijfers in uit een app zoals Google Authenticator, Microsoft Authenticator of de Wachtwoorden-app op je iPhone.
+      </p>
+      <div aria-live="polite" className="grid gap-2">
+        {done && <Notice tone="success">{done}</Notice>}
+        {error && <Notice tone="error">{error}</Notice>}
+      </div>
+      {profile.authenticator && !disabling && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm font-semibold text-emerald-800">Staat aan.</p>
+          <ActionButton variant="secondary" size="sm" onClick={() => setDisabling(true)}>
+            Uitzetten
+          </ActionButton>
+        </div>
+      )}
+      {profile.authenticator && disabling && (
+        <form onSubmit={disable} className="grid gap-3" noValidate>
+          <TextField label="Je wachtwoord" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <div className="flex flex-wrap gap-2">
+            <ActionButton type="submit" variant="danger" disabled={busy || !password}>
+              {busy ? 'Bezig...' : 'Authenticator uitzetten'}
+            </ActionButton>
+            <ActionButton variant="ghost" onClick={() => setDisabling(false)}>
+              Annuleren
+            </ActionButton>
+          </div>
+        </form>
+      )}
+      {!profile.authenticator && !setup && (
+        <ActionButton variant="secondary" onClick={start} disabled={busy}>
+          Authenticator instellen
+        </ActionButton>
+      )}
+      {!profile.authenticator && setup && (
+        <ol className="grid grid-cols-1 gap-5">
+          <li className="grid gap-3">
+            <p className="font-semibold text-ink-950">1. Scan deze QR-code met je authenticator-app</p>
+            <img src={setup.qr} alt="QR-code voor de authenticator-app" width="200" height="200" className="h-52 w-52 rounded-xl border border-ink-100 bg-white p-2" />
+            <p className="text-sm text-ink-600">
+              Staat de app op deze telefoon?{' '}
+              <a href={setup.uri} className="font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+                Open in authenticator-app
+              </a>
+            </p>
+            <p className="text-sm text-ink-600">Of voer deze sleutel handmatig in:</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <code className="min-w-0 flex-1 break-all rounded-xl bg-ink-50 px-3 py-2.5 font-mono text-sm tracking-wider text-ink-950" data-testid="authenticator-sleutel">
+                {setup.secret.match(/.{1,4}/g).join(' ')}
+              </code>
+              <CopyText text={setup.secret} label="Sleutel" />
+            </div>
+          </li>
+          <li>
+            <form onSubmit={confirm} className="grid gap-3" noValidate>
+              <p className="font-semibold text-ink-950">2. Vul de code in die de app nu toont</p>
+              <TextField
+                label="Code uit de app"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+                required
+              />
+              <div className="flex flex-wrap gap-2">
+                <ActionButton type="submit" disabled={busy || code.length !== 6}>
+                  {busy ? 'Bezig...' : 'Activeren'}
+                </ActionButton>
+                <ActionButton variant="ghost" onClick={() => setSetup(null)}>
+                  Annuleren
+                </ActionButton>
+              </div>
+            </form>
+          </li>
+        </ol>
+      )}
+    </Card>
+  )
+}
+
+async function logout(contractorId) {
   try {
     await portalApi('/uitloggen', { method: 'POST', body: {}, public: true })
   } finally {
+    clearQueue(contractorId)
     clearPortalCache()
     window.location.assign('/portal/inloggen')
   }
 }
 
+// Logging out throws away registrations that are still waiting for a connection, so it asks first.
+function Logout({ contractorId }) {
+  const [warning, setWarning] = useState(0)
+  const [busy, setBusy] = useState(false)
+
+  function start() {
+    const waiting = pendingCount(contractorId)
+    if (waiting > 0) setWarning(waiting)
+    else {
+      setBusy(true)
+      logout(contractorId)
+    }
+  }
+
+  if (warning > 0) {
+    return (
+      <div className="grid gap-3 rounded-3xl bg-flare-50 p-5 text-flare-900" role="alert">
+        <p className="font-semibold">
+          {warning === 1 ? '1 registratie is' : `${warning} registraties zijn`} nog niet verstuurd.
+        </p>
+        <p className="text-sm">Als je nu uitlogt, gaan ze verloren. Zorg eerst voor internet, dan worden ze vanzelf verstuurd.</p>
+        <div className="flex flex-wrap gap-2">
+          <ActionButton variant="ghost" onClick={() => setWarning(0)}>
+            Niet uitloggen
+          </ActionButton>
+          <ActionButton variant="danger" onClick={() => logout(contractorId)}>
+            Toch uitloggen
+          </ActionButton>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <ActionButton variant="secondary" onClick={start} disabled={busy} fullWidth>
+      Uitloggen
+    </ActionButton>
+  )
+}
+
 function AccountPage() {
   const { profile } = useProfile()
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Account</h1>
       <Card className="grid gap-3">
         <h2 className="text-lg font-semibold">Mijn gegevens</h2>
@@ -88,9 +267,8 @@ function AccountPage() {
         <p className="text-sm text-ink-500">Klopt er iets niet? Neem contact op met Evolve Mobility.</p>
       </Card>
       <ChangePassword />
-      <ActionButton variant="secondary" onClick={logout} fullWidth>
-        Uitloggen
-      </ActionButton>
+      <Authenticator />
+      <Logout contractorId={profile.id} />
     </div>
   )
 }

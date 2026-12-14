@@ -1,7 +1,7 @@
 // Mailing API. Dashboard routes live under /api/beheer/mailing (session and origin check in server/app.js);
 // the public routes (unsubscribe, cron, webhook) under /api/mailing.
 import { asc, eq } from 'drizzle-orm'
-import { timingSafeEqual } from 'node:crypto'
+import { bearerMatches } from '../lib/bearer.js'
 import { fileResponse, HttpError, json, notFound, readJson } from '../http.js'
 import { brands, dealerBrands, dealers } from '../db/schema.js'
 import { fieldErrors } from '../../shared/validation.js'
@@ -202,13 +202,6 @@ export const mailingAdminRoutes = [
   }),
   route('POST', re('\\/opruimen'), async ({ db, request, ctx }) => json(200, await runMailingCleanup(db, (await parse(monthsSchema, request)).maanden, ctx.now()))),
 ]
-
-function bearerMatches(request, secret) {
-  if (!secret) return false
-  const given = Buffer.from(request.headers.get('authorization') ?? '')
-  const expected = Buffer.from(`Bearer ${secret}`)
-  return given.length === expected.length && timingSafeEqual(given, expected)
-}
 
 export const mailingPublicRoutes = [
   // Unsubscribe page: GET only reports the state, it never unsubscribes (mail scanners open links).

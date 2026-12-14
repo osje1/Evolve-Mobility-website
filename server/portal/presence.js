@@ -254,3 +254,10 @@ export async function undownloadedBefore(db, cutoff) {
     .where(and(isNotNull(presenceDays.finalizedAt), lt(presenceDays.date, cutoff), sql`${presenceDays.pdfDownloadedAt} is null`))
   return row.count
 }
+
+// The signature of a booking as PNG bytes (for the dashboard), or null.
+export async function signatureOf(db, bookingId) {
+  const [row] = await db.select({ signature: presence.signature }).from(presence).where(eq(presence.bookingId, bookingId))
+  if (!row?.signature) return null
+  return Buffer.from(row.signature.replace(/^data:image\/png;base64,/, ''), 'base64')
+}

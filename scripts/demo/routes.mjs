@@ -3,7 +3,7 @@
 //   /api/demo/portal  logs in as contractor A and opens the portal
 //   /api/demo/beheer  logs in to the dashboard
 // They exist only in the local server script (scripts/dev-api.mjs --demo). The Vercel function never loads
-// this file, createApp refuses extra routes in production, and the links only answer on localhost.
+// this file, createApp refuses extra routes in production, and the links only answer on localhost or the home network.
 import { eq } from 'drizzle-orm'
 import { schema } from '../../server/db/client.js'
 import { createSession as createAdminSession } from '../../server/services/auth.js'
@@ -14,14 +14,17 @@ import { DEMO_DATABASE_NAME } from './env.mjs'
 import { databaseNameOf } from '../env.mjs'
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1'])
+// Private network addresses (RFC 1918), so a phone on the same wifi can open the demo links.
+const PRIVATE_NETWORK = /^(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/
+const isLocalHost = (host) => LOCAL_HOSTS.has(host) || PRIVATE_NETWORK.test(host)
 
-// Both the address of the request and the Host header must be local, so the links never work through a
-// tunnel or any other public address.
+// Both the address of the request and the Host header must be on this computer or the home network, so the
+// links never work through a tunnel or any other public address.
 export function isLocalRequest(request) {
   const url = new URL(request.url)
   const host = (request.headers.get('host') ?? '').replace(/:\d+$/, '')
-  const forwarded = request.headers.get('x-forwarded-host')
-  return LOCAL_HOSTS.has(url.hostname) && LOCAL_HOSTS.has(host) && !forwarded
+  const viaProxy = ['x-forwarded-host', 'cf-connecting-ip', 'cf-ray'].some((name) => request.headers.has(name))
+  return isLocalHost(url.hostname) && isLocalHost(host) && !viaProxy
 }
 
 function refuse() {

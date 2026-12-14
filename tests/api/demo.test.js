@@ -38,6 +38,15 @@ describe('demo links', () => {
     expect(isLocalRequest(new Request('https://demo-test.trycloudflare.com/api/demo/portal', { headers: { host: 'demo-test.trycloudflare.com' } }))).toBe(false)
     expect(isLocalRequest(new Request('https://www.evolvemobility.nl/api/demo/portal', { headers: { host: 'www.evolvemobility.nl' } }))).toBe(false)
     expect(isLocalRequest(new Request('http://localhost:5173/api/demo/portal', { headers: { host: 'localhost:5173', 'x-forwarded-host': 'www.evolvemobility.nl' } }))).toBe(false)
+    // A phone on the same wifi.
+    expect(isLocalRequest(new Request('http://192.168.68.105:5173/api/demo/portal', { headers: { host: '192.168.68.105:5173' } }))).toBe(true)
+    expect(isLocalRequest(new Request('http://10.0.0.12:5173/api/demo/portal', { headers: { host: '10.0.0.12:5173' } }))).toBe(true)
+    expect(isLocalRequest(new Request('http://172.20.1.5:5173/api/demo/portal', { headers: { host: '172.20.1.5:5173' } }))).toBe(true)
+    // Public addresses and anything that came through Cloudflare stay refused.
+    expect(isLocalRequest(new Request('http://172.32.1.5:5173/api/demo/portal', { headers: { host: '172.32.1.5:5173' } }))).toBe(false)
+    expect(isLocalRequest(new Request('http://84.12.3.4:5173/api/demo/portal', { headers: { host: '84.12.3.4:5173' } }))).toBe(false)
+    expect(isLocalRequest(new Request('http://192.168.68.105.example.com/api/demo/portal', { headers: { host: '192.168.68.105.example.com' } }))).toBe(false)
+    expect(isLocalRequest(new Request('http://localhost:4173/api/demo/portal', { headers: { host: 'localhost:4173', 'cf-connecting-ip': '84.12.3.4' } }))).toBe(false)
   })
 
   it('refuse on any database other than evolve_demo, on Vercel and on another host', async () => {

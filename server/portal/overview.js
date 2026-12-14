@@ -7,9 +7,11 @@
 import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm'
 import { bookings, brands, contractors, plannings } from '../db/schema.js'
 import { planningQuery, toPlanningView } from './planningData.js'
+import { capacityOf } from './capacity.js'
 import { finalizeDay, presenceForBookings, presenceDaysOf } from './presence.js'
 import { HOLDING_STATUSES, BOOKING_STATUS } from '../../shared/config.js'
 import { OWNER_NAME, contractorName, customerVisibility, pastWindowStart } from '../../shared/portal.js'
+import { daySlots } from '../../shared/slots.js'
 import { normalizeTime, todayInAmsterdam } from '../../shared/time.js'
 import { formatLicensePlate, formatMobile } from '../../shared/validation.js'
 
@@ -48,6 +50,15 @@ async function bookingsAt(db, days) {
     .orderBy(asc(bookings.date), asc(bookings.startTime), asc(bookings.seat), asc(bookings.id))
   const wanted = new Set(days.map((day) => dayKey(day.date, day.location.id)))
   return rows.filter((row) => wanted.has(dayKey(row.booking.date, row.booking.locationId)))
+}
+
+// Every time slot of the day, from the same settings the booking page uses, so a trainer also sees the slots
+// nobody has booked yet. A slot Oscar switched off is "closed"; when customers cannot book this location on
+// this day at all (no availability day, or switched off) every slot is closed.
+function slotsOf(row) {
+  const opened = row.bookingOpen === true
+  const disabled = new Set((row.disabledSlots ?? []).map(normalizeTime))
+  return daySlots({ breakEnabled: row.breakEnabled ?? true }).map((slot) => ({ ...slot, closed: !opened || disabled.has(slot.start) }))
 }
 
 function customerName(booking) {
@@ -162,7 +173,11 @@ export async function contractorDay(db, contractor, planningId, now) {
   const report = reports.get(view.location.id) ?? null
 
   let customers = []
+  let slots = []
+  let seatsPerSlot = 1
   if (visibility !== 'geen') {
+    slots = slotsOf(row)
+    seatsPerSlot = await capacityOf(db, view.date, view.location.id)
     const list = await bookingsAt(db, [view])
     const presence = await presenceForBookings(
       db,
@@ -182,6 +197,8 @@ export async function contractorDay(db, contractor, planningId, now) {
     finalized: report ? { at: report.finalizedAt, by: report.finalizedBy } : null,
     // Presence can be registered on the day itself until "Dag afronden".
     canRegister: view.date === today && !report,
+    slots,
+    seatsPerSlot,
     customers,
   }
 }

@@ -58,6 +58,14 @@ export function usePortalData(path, { cacheKey, cacheIf = () => true } = {}) {
   useEffect(() => {
     load()
   }, [load])
+  // Back in the app (from another app or the lock screen): fetch again, so new bookings show up.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [load])
   return { ...state, reload: load }
 }
 

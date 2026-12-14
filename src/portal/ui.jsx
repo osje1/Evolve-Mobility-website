@@ -113,3 +113,15 @@ export function Skeleton({ rows = 3 }) {
     </div>
   )
 }
+
+// The spinner above the page while pulling down to refresh.
+export function PullIndicator({ distance, refreshing }) {
+  return (
+    <div aria-hidden="true" className="flex justify-center overflow-hidden" style={{ height: distance || (refreshing ? 40 : 0) }}>
+      <span
+        className={`mt-2 h-6 w-6 rounded-full border-2 border-ink-300 border-t-flare-600 ${refreshing ? 'animate-spin' : ''}`}
+        style={refreshing ? undefined : { transform: `rotate(${distance * 4}deg)` }}
+      />
+    </div>
+  )
+}

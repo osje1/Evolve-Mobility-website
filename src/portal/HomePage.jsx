@@ -6,12 +6,12 @@ import { formatDateLong } from '../../shared/time.js'
 import { useProfile } from './PortalApp.jsx'
 import InstallHint from './InstallHint.jsx'
 import { portalApi } from './portalApi.js'
-import { CardLink, CopyText, Facts, PresenceBadge, SectionTitle, Skeleton, addressText, feeText, mapsUrl } from './ui.jsx'
+import { CardLink, CopyText, Facts, PresenceBadge, PullIndicator, SectionTitle, Skeleton, addressText, feeText, mapsUrl } from './ui.jsx'
 import { clearPortalCache, usePortalData, usePullToRefresh } from './usePortalData.js'
 import { usePresenceQueue, withQueued } from './presenceQueue.js'
 
 const QUICK_LINKS = [
-  { to: '/portal/beschikbaarheid', label: 'Beschikbaarheid' },
+  { to: '/portal/beschikbaarheid', label: 'Agenda' },
   { to: '/portal/vergoedingen', label: 'Mijn vergoedingen' },
   { to: '/portal/agenda', label: 'Agenda koppelen' },
   { to: '/portal/account', label: 'Instellingen' },
@@ -159,12 +159,7 @@ function HomePage() {
 
   return (
     <div>
-      <div aria-hidden="true" className="flex justify-center overflow-hidden" style={{ height: distance || (refreshing ? 40 : 0) }}>
-        <span
-          className={`mt-2 h-6 w-6 rounded-full border-2 border-ink-300 border-t-flare-600 ${refreshing ? 'animate-spin' : ''}`}
-          style={refreshing ? undefined : { transform: `rotate(${distance * 4}deg)` }}
-        />
-      </div>
+      <PullIndicator distance={distance} refreshing={refreshing} />
       <h1 className="text-2xl font-semibold tracking-tight">Hoi {profile.firstName}</h1>
       <div className="mt-5 grid gap-6">
         <InstallHint />

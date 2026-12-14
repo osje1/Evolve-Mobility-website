@@ -5,7 +5,7 @@ import { AppNotices } from './AppNotices.jsx'
 
 const NAV = [
   { to: '/portal', label: 'Home', end: true },
-  { to: '/portal/beschikbaarheid', label: 'Beschikbaar' },
+  { to: '/portal/beschikbaarheid', label: 'Agenda' },
   { to: '/portal/account', label: 'Account' },
 ]
 

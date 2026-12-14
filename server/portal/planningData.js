@@ -13,6 +13,7 @@ export function planningQuery(db) {
       dealerId: dealers.id,
       breakEnabled: availabilityDays.breakEnabled,
       disabledSlots: availabilityDays.disabledSlots,
+      bookingOpen: availabilityDays.active,
     })
     .from(plannings)
     .innerJoin(locations, eq(locations.id, plannings.locationId))

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { testDb, truncateAll } from '../helpers/db.js'
 import { call, login } from '../helpers/http.js'
 import { newContractor } from '../helpers/portal.js'
-import { createDay, createDealer, insertBooking } from '../helpers/fixtures.js'
+import { bookingBody, createDay, createDealer, insertBooking } from '../helpers/fixtures.js'
 import { createApp } from '../../server/app.js'
 import { schema } from '../../server/db/client.js'
 import { addDays, addMonths } from '../../shared/time.js'
@@ -194,5 +194,71 @@ describe('customer data of a day', () => {
     const theirs = (await call(app, 'GET', `/api/portal/dagen/${second.id}`, { cookie: colleague.cookie })).data
     expect(mine.customers.map((customer) => customer.id)).toEqual(theirs.customers.map((customer) => customer.id))
     expect(mine.colleagues).toEqual([`${colleague.firstName} ${colleague.lastName}`])
+  })
+})
+
+describe('time slots of a day', () => {
+  const dayOf = async (trainer, planning) => (await call(app, 'GET', `/api/portal/dagen/${planning.id}`, { cookie: trainer.cookie })).data
+
+  it('shows every slot of the day, also the ones nobody booked, and marks switched off slots as closed', async () => {
+    const trainer = await newContractor(app, admin)
+    const dealer = await createDealer(db, { name: 'Gomes' })
+    const date = addDays(TODAY, 7)
+    await createDay(db, { date, locationId: dealer.location.id, disabledSlots: ['14:30'] })
+    await insertBooking(db, { date, startTime: '10:15', endTime: '11:30', locationId: dealer.location.id, dealerId: dealer.dealer.id, status: 'goedgekeurd', firstName: 'Anna' })
+    const planning = await plan(trainer.id, date, dealer.location.id)
+    const day = await dayOf(trainer, planning)
+    expect(day.slots).toEqual([
+      { start: '09:00', end: '10:15', closed: false },
+      { start: '10:15', end: '11:30', closed: false },
+      { start: '11:30', end: '12:45', closed: false },
+      { start: '13:15', end: '14:30', closed: false },
+      { start: '14:30', end: '15:45', closed: true },
+      { start: '15:45', end: '17:00', closed: false },
+    ])
+    expect(day.seatsPerSlot).toBe(1)
+    expect(day.customers.map((customer) => customer.startTime)).toEqual(['10:15'])
+  })
+
+  it('without booking opened at the location every slot is closed; after a month no slots are shown', async () => {
+    const trainer = await newContractor(app, admin)
+    const dealer = await createDealer(db, { name: 'Gomes' })
+    const unopened = await plan(trainer.id, addDays(TODAY, 4), dealer.location.id)
+    expect((await dayOf(trainer, unopened)).slots.every((slot) => slot.closed)).toBe(true)
+    const date = addDays(addMonths(TODAY, -1), -1)
+    await createDay(db, { date, locationId: dealer.location.id })
+    const old = await plan(trainer.id, date, dealer.location.id)
+    expect((await dayOf(trainer, old)).slots).toEqual([])
+  })
+
+  it('a booking through the customer link shows up at once for the trainer and in the dashboard, with a place per trainer', async () => {
+    const trainer = await newContractor(app, admin)
+    const colleague = await newContractor(app, admin)
+    const dealer = await createDealer(db, { name: 'Gomes' })
+    const date = addDays(TODAY, 7)
+    await createDay(db, { date, locationId: dealer.location.id })
+    const mine = await plan(trainer.id, date, dealer.location.id)
+    const slotsForCustomers = async () => (await call(app, 'GET', `/api/boeken/${dealer.code}/dagen/${date}`)).data.slots.map((slot) => slot.start)
+
+    // One trainer: one place per slot.
+    let day = await dayOf(trainer, mine)
+    expect(day.seatsPerSlot).toBe(1)
+    expect(day.customers).toEqual([])
+    const booked = await call(app, 'POST', `/api/boeken/${dealer.code}/boekingen`, { body: bookingBody({ date, startTime: '09:00', firstName: 'Fenna', lastName: 'Voorbeeld' }) })
+    expect(booked.status, JSON.stringify(booked.data)).toBe(201)
+    day = await dayOf(trainer, mine)
+    expect(day.customers.map((customer) => [customer.startTime, customer.name])).toEqual([['09:00', 'Fenna Voorbeeld']])
+    expect(await slotsForCustomers()).not.toContain('09:00')
+    expect(JSON.stringify((await call(app, 'GET', `/api/beheer/dag/${date}`, { cookie: admin })).data)).toContain('Fenna')
+
+    // A second trainer at the location: two places per slot, for the customers and in both portals.
+    const theirs = await plan(colleague.id, date, dealer.location.id)
+    expect(await slotsForCustomers()).toContain('09:00')
+    expect((await dayOf(trainer, mine)).seatsPerSlot).toBe(2)
+    expect((await dayOf(colleague, theirs)).customers.map((customer) => customer.name)).toEqual(['Fenna Voorbeeld'])
+
+    // A cancelled booking frees the slot everywhere.
+    await db.update(schema.bookings).set({ status: 'geannuleerd' })
+    expect((await dayOf(trainer, mine)).customers).toEqual([])
   })
 })

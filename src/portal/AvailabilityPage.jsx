@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import ActionButton from '../ui/ActionButton.jsx'
 import Notice from '../ui/Notice.jsx'
 import { TextField } from '../ui/Field.jsx'
@@ -19,12 +20,14 @@ function monthOf(date) {
   return date.slice(0, 7)
 }
 
-function MonthGrid({ month, data, selected, onToggle }) {
+// A planned (orange) day opens that day: where, the fee and the customers. Other days are chosen for
+// availability, from today on.
+function MonthGrid({ month, data, selected, onToggle, onOpen }) {
   const [year, number] = month.split('-').map(Number)
   const first = formatDateParts(year, number, 1)
   const blanks = weekdayIndex(first)
   const available = new Set(data.available)
-  const planned = new Set(data.planned.map((day) => day.date))
+  const planned = new Map(data.planned.map((day) => [day.date, day.planningId]))
   const days = Array.from({ length: daysInMonth(year, number) }, (_, index) => formatDateParts(year, number, index + 1))
   return (
     <div>
@@ -41,12 +44,12 @@ function MonthGrid({ month, data, selected, onToggle }) {
           const isPlanned = planned.has(date)
           const isAvailable = available.has(date)
           const isSelected = selected.has(date)
-          const disabled = date < data.today || date > data.lastDate
-          const state = isPlanned ? 'ingepland' : isAvailable ? 'beschikbaar' : 'niet beschikbaar'
+          const disabled = !isPlanned && (date < data.today || date > data.lastDate)
+          const state = isPlanned ? 'ingepland, open deze dag' : isAvailable ? 'beschikbaar' : 'niet beschikbaar'
           const tone = isSelected
             ? 'bg-ink-950 text-white ring-2 ring-flare-500'
             : isPlanned
-              ? 'bg-flare-700 text-white'
+              ? `bg-flare-700 text-white ${date < data.today ? 'opacity-60' : ''}`
               : isAvailable
                 ? 'bg-emerald-100 text-emerald-900'
                 : 'bg-white text-ink-800'
@@ -55,9 +58,9 @@ function MonthGrid({ month, data, selected, onToggle }) {
               <button
                 type="button"
                 disabled={disabled}
-                aria-pressed={isSelected}
+                aria-pressed={isPlanned ? undefined : isSelected}
                 aria-label={`${formatDateLong(date)}, ${state}`}
-                onClick={() => onToggle(date)}
+                onClick={() => (isPlanned ? onOpen(planned.get(date)) : onToggle(date))}
                 className={`flex aspect-square w-full min-h-11 flex-col items-center justify-center rounded-xl border border-ink-100 text-sm font-semibold transition-transform duration-150 ease-premium active:scale-90 disabled:opacity-35 ${tone}`}
               >
                 {Number(date.slice(8))}
@@ -104,7 +107,14 @@ function Actions({ busy, disabled, onSave }) {
 }
 
 function AvailabilityPage() {
-  const [month, setMonth] = useState(() => monthOf(todayInAmsterdam()))
+  const navigate = useNavigate()
+  const [search] = useSearchParams()
+  // Coming back from a planned day opens the same month again.
+  const [month, setMonth] = useState(() => {
+    const asked = search.get('maand')
+    const current = monthOf(todayInAmsterdam())
+    return /^\d{4}-\d{2}$/.test(asked ?? '') && asked > current ? asked : current
+  })
   const state = usePortalData(`/beschikbaarheid?maand=${month}`)
   const [mode, setMode] = useState('datums')
   const [selected, setSelected] = useState(() => new Set())
@@ -155,8 +165,8 @@ function AvailabilityPage() {
   return (
     <div className="grid gap-5 pb-24">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Beschikbaarheid</h1>
-        <p className="mt-1 text-ink-600">Geef aan op welke dagen je kunt werken. Evolve Mobility kiest de locatie.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
+        <p className="mt-1 text-ink-600">Je ingeplande dagen en je beschikbaarheid. Geef aan op welke dagen je kunt werken; Evolve Mobility kiest de locatie.</p>
       </header>
       <div role="tablist" aria-label="Manier van kiezen" className="grid grid-cols-3 rounded-full bg-ink-100 p-1">
         {MODES.map((item) => (
@@ -202,9 +212,9 @@ function AvailabilityPage() {
               ›
             </button>
           </div>
-          {state.data && state.data.month === month ? <MonthGrid month={month} data={state.data} selected={selected} onToggle={toggle} /> : <Skeleton rows={1} />}
+          {state.data && state.data.month === month ? <MonthGrid month={month} data={state.data} selected={selected} onToggle={toggle} onOpen={(planningId) => navigate(`/portal/dag/${planningId}`, { state: { back: `/portal/beschikbaarheid?maand=${month}` } })} /> : <Skeleton rows={1} />}
           <Legend />
-          <p className="text-sm text-ink-600">Tik op een of meer dagen en kies daarna beschikbaar of niet beschikbaar.</p>
+          <p className="text-sm text-ink-600">Tik op een oranje dag om te zien waar je die dag bent en wie er komen. Tik op andere dagen en kies daarna beschikbaar of niet beschikbaar.</p>
         </section>
       ) : (
         <section className="grid gap-4 rounded-3xl border border-ink-100 bg-white p-4 shadow-base sm:p-5">

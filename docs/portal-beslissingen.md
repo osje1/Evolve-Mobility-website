@@ -94,10 +94,21 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Bij meer trainers op een locatie** heeft elk tijdslot meer plekken (antwoord 2b). Is een tijdslot deels gevuld, dan staat er "Nog 1 plek vrij in dit tijdslot.", zodat de trainer ziet dat er nog iemand bij kan komen.
 - **Altijd actueel**: de dag wordt bij elk openen van de server gehaald, opnieuw zodra je terugkomt in de app (vanuit een andere app of het vergrendelscherm), en door omlaag te trekken, net als op Home. Een boeking via de klantlink staat daardoor direct bij de trainer en in het dashboard; dezelfde telling bepaalt hoeveel klanten per tijdslot kunnen boeken.
 
+## Dag beheren in de Agenda (feedback Oscar, 14 december 2026)
+- **De strook rechts in de Agenda is nu de plek om een dag te beheren.** De oude editor ("Waar bent u deze dag?") en de lijst "Afspraken deze dag", waarin de klanten van meerdere vestigingen door elkaar stonden, zijn vervallen.
+- **Lege dag**: de vraag "Waar wilt u beschikbaarheid openzetten?". Eerst de dealers; een dealer klapt open naar zijn vestigingen (met één vestiging is die meteen gekozen). Bij meer dan vijf dealers staat er een zoekveld boven. Dealers die die dag al op de agenda staan, staan er niet tussen (per dealer één vestiging per dag).
+- **Daarna "Opdrachtnemer selecteren"**: alleen opdrachtnemers die die dag in hun portaal beschikbaar zijn en nog nergens staan ingepland, plus Oscar zelf. De standaardvergoeding staat ingevuld en kan worden aangepast. "Nog niemand" mag ook; dan heet de knop "Openzetten zonder opdrachtnemer".
+- **Bevestigen stuurt direct**: Bevestigen zet de vestiging open, plant de opdrachtnemer in en bevestigt meteen, zodat die direct de mail en het agenda-item krijgt. Bij een vergoeding van € 0 komt eerst de bekende vraag. Voor Oscar zelf gaat er geen mail uit.
+- **Per vestiging een kaart**: dealer, vestiging, de gekoppelde opdrachtnemers en "X/Y ingeschreven". Y is het aantal plekken: open tijdsloten maal het aantal mensen per tijdslot (bij twee trainers dus 12). Het pijltje klapt alle tijdsloten uit, met naam, kenteken en auto, of "Nog niemand ingeschreven" / "Gesloten".
+- **In de uitgeklapte kaart** staan ook "Opdrachtnemer toevoegen", "Tijdsloten en zichtbaarheid" en (zonder boekingen en mensen) "Locatie weghalen". Vergoedingen aanpassen, verplaatsen, annuleren en presentie blijven in de Dagweergave.
+- **Onderaan "Nog een vestiging inplannen"**, met dezelfde stappen.
+- **Een andere vestiging op een dag zetten** gaat voortaan via Locatie weghalen en opnieuw inplannen, in plaats van de vestiging in de oude editor te wijzigen.
+- **Klant openen en Terug**: een naam in een tijdslot opent de boeking; "Terug naar de dag" brengt Oscar naar dezelfde dag in de Agenda, met dezelfde kaart uitgeklapt.
+- **Meerdere datums tegelijk** werkt zoals voorheen (met het merkfilter).
+
 ## Dagweergave in het dashboard (feedback Oscar, 14 december 2026)
 - **Elke locatie is ingeklapt** als je een dag opent: je ziet de dealer, de vestiging, de telling (geboekt, vrije tijdsloten, klanten per tijdslot) en wie er is ingepland, met de status bevestigd of nog niet bevestigd. Waarschuwingen over te veel klanten in een tijdslot blijven altijd zichtbaar.
 - **Uitklappen** gaat met de knop "Klanten en details tonen" (met het aantal klanten en een pijltje). Uitgeklapt staat alles wat er al was: tijdsloten en zichtbaarheid, vergoedingen, verplaatsen, iemand inplannen, dag afronden en de klantenlijst.
 - **Een klant aanklikken opent de boeking** (het klantprofiel in het dashboard). Daar staat dan "Terug naar de dag" in plaats van "Naar alle boekingen", en die brengt je terug naar dezelfde dag met dezelfde locatie uitgeklapt.
-- **Locatie toevoegen vraagt daarna meteen de opdrachtnemer** (mag ook "Nog niemand" blijven). In de lijst staan alleen opdrachtnemers die die dag beschikbaar zijn en nog nergens zijn ingepland, plus Oscar zelf. Bij een opdrachtnemer verschijnt de vergoeding (standaard ingevuld) met de keuze om die als standaard te bewaren.
-- **Bevestigen werkt zoals voorheen**: de planning is eerst concept; pas na Bevestigen krijgt de opdrachtnemer de mail en het agenda-item. Voor Oscar zelf gaat er geen mail uit.
+- **Een vestiging inplannen gaat in de Dagweergave met dezelfde stappen als in de Agenda** (dealer, vestiging, opdrachtnemer, Bevestigen). Iemand inplannen bij een bestaande locatie in de Dagweergave blijft een concept tot Bevestigen onderaan.
 - **Lukt het inplannen niet** (bijvoorbeeld omdat iemand net zijn beschikbaarheid heeft ingetrokken), dan blijft de locatie wel toegevoegd en staat de reden in de melding.

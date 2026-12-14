@@ -87,7 +87,7 @@ export function toAdminBooking(row, failedMailIds = new Set()) {
 }
 
 // RDW data of a booking for the dashboard: brand and model in readable spelling, plus the fuel class.
-function vehicleOf(b, bookingBrandName) {
+export function vehicleOf(b, bookingBrandName) {
   if (!b.rdwStatus) return null
   if (b.rdwStatus !== 'gevonden') return { status: b.rdwStatus }
   const display = vehicleDisplay({ brand: b.rdwBrand, model: b.rdwModel }, bookingBrandName ? [{ id: 0, name: bookingBrandName }] : [])

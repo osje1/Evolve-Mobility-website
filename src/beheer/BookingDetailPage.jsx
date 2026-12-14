@@ -43,9 +43,10 @@ function Row({ label, children }) {
 function BookingDetailPage() {
   const { id } = useParams()
   const detail = useAdminData(`/boekingen/${id}`)
-  // Opened from the day view: the back link returns there with the same location unfolded.
+  // Opened from the day view or the Agenda panel: the back link returns there with the same location unfolded.
   const routeState = useLocation().state
-  const fromDay = typeof routeState?.back === 'string' && /^\/beheer\/dag\/\d{4}-\d{2}-\d{2}$/.test(routeState.back) ? { path: routeState.back, open: routeState.open } : null
+  const fromDay =
+    typeof routeState?.back === 'string' && /^\/beheer\/(dag\/|agenda\?dag=)\d{4}-\d{2}-\d{2}$/.test(routeState.back) ? { path: routeState.back, open: routeState.open } : null
   const [flash, showFlash] = useFlash()
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState(null)

@@ -2,41 +2,17 @@ import { useId, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import ActionButton from '../ui/ActionButton.jsx'
-import { adminApi, errorMessage } from './adminApi.js'
-import LocationPicker from './LocationPicker.jsx'
-import { ConfirmDialog, LoadState, PageHeader, Panel, StatusBadge, inputClass, useAdminData, useFlash } from './ui.jsx'
-import { OWNER_NAME, PRESENCE_LABELS, formatEuro, parseEuroToCents } from '../../shared/portal.js'
+import { adminApi } from './adminApi.js'
+import { ConfirmDialog, LoadState, PageHeader, Panel, StatusBadge, inputClass, useAdminData } from './ui.jsx'
+import { OWNER_NAME, PRESENCE_LABELS, parseEuroToCents } from '../../shared/portal.js'
 import { addDays, formatDateLong, formatDateShort, formatInstant } from '../../shared/time.js'
-import { daySlots, formatSlot } from '../../shared/slots.js'
+import { ErrorText, FeeField, centsToInput } from './day/fee.jsx'
+import { LocationSettings } from './day/LocationSettings.jsx'
+import { PlanLocationFlow } from './day/PlanLocationFlow.jsx'
+import { useDayActions } from './day/useDayActions.jsx'
 import SignaturePad from '../ui/SignaturePad.jsx'
 
 const PERSON_STATUS = { concept: 'Nog niet bevestigd', bevestigd: 'Bevestigd' }
-
-function centsToInput(cents) {
-  return formatEuro(cents).replace('€ ', '')
-}
-
-function ErrorText({ error }) {
-  if (!error) return null
-  return (
-    <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-      {error}
-    </p>
-  )
-}
-
-function FeeField({ value, onChange, label, error }) {
-  const id = useId()
-  return (
-    <div className="grid gap-1 text-sm font-medium text-ink-700">
-      <label htmlFor={id}>{label}</label>
-      <span className="flex items-center gap-2">
-        <span aria-hidden="true">€</span>
-        <input id={id} className={`${inputClass} max-w-32`} inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} />
-      </span>
-    </div>
-  )
-}
 
 // One planned person: fee (with "make default"), move to another location, cancel.
 function PersonRow({ person, locations, currentLocationId, past, run }) {
@@ -205,69 +181,6 @@ function AddPerson({ location, data, run }) {
           Inplannen
         </ActionButton>
       )}
-    </form>
-  )
-}
-
-function LocationSettings({ location, date, run }) {
-  const [open, setOpen] = useState(false)
-  const [breakEnabled, setBreakEnabled] = useState(location.breakEnabled)
-  const [disabled, setDisabled] = useState(location.disabledSlots)
-  const [active, setActive] = useState(location.active)
-  const booked = new Set(location.slots.filter((slot) => slot.bookedCount > 0).map((slot) => slot.start))
-  const slots = daySlots({ breakEnabled })
-  if (!open) {
-    return (
-      <ActionButton size="sm" variant="ghost" onClick={() => setOpen(true)}>
-        Tijdsloten en zichtbaarheid
-      </ActionButton>
-    )
-  }
-  return (
-    <form
-      className="grid gap-3 rounded-2xl bg-ink-50 p-3"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        const valid = new Set(slots.map((slot) => slot.start))
-        const ok = await run(
-          () => adminApi(`/dag/${date}/locaties/${location.location.id}`, { method: 'PUT', body: { pauzeAan: breakEnabled, uitgeschakeldeSloten: disabled.filter((start) => valid.has(start)), actief: active } }),
-          'Instellingen opgeslagen.',
-        )
-        if (ok) setOpen(false)
-      }}
-    >
-      <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
-        <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={breakEnabled} onChange={(event) => setBreakEnabled(event.target.checked)} />
-        Lunchpauze van 30 minuten na het derde tijdslot
-      </label>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium text-ink-700">Tijdsloten (uitvinken om een slot uit te zetten)</legend>
-        {slots.map((slot) => (
-          <label key={slot.start} className="flex items-center gap-3 text-sm text-ink-800">
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-flare-700"
-              checked={!disabled.includes(slot.start)}
-              disabled={booked.has(slot.start)}
-              onChange={() => setDisabled((current) => (current.includes(slot.start) ? current.filter((item) => item !== slot.start) : [...current, slot.start]))}
-            />
-            {formatSlot(slot)}
-            {booked.has(slot.start) && <span className="text-xs font-semibold text-flare-800">geboekt</span>}
-          </label>
-        ))}
-      </fieldset>
-      <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
-        <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={active} onChange={(event) => setActive(event.target.checked)} />
-        Zichtbaar voor klanten
-      </label>
-      <div className="flex gap-2">
-        <ActionButton type="submit" size="sm">
-          Opslaan
-        </ActionButton>
-        <ActionButton size="sm" variant="ghost" onClick={() => setOpen(false)}>
-          Sluiten
-        </ActionButton>
-      </div>
     </form>
   )
 }
@@ -499,175 +412,14 @@ function LocationBlock({ location, data, run, startOpen }) {
   )
 }
 
-// Adding a location, and right away who works there: only people who are available that day and not planned
-// elsewhere, plus Oscar himself. The planning stays a concept until "Bevestigen", like any other planning.
-function AddLocation({ data, run, show }) {
-  const [locationId, setLocationId] = useState('')
-  const [breakEnabled, setBreakEnabled] = useState(true)
-  const [open, setOpen] = useState(data.locations.length === 0)
-  const [choice, setChoice] = useState('')
-  const [fee, setFee] = useState('')
-  const [asDefault, setAsDefault] = useState(false)
-  const [feeError, setFeeError] = useState(null)
-  const personId = useId()
-  const candidates = data.available.filter((person) => !person.plannedLocationId)
-  const ownerFree = !data.owner.plannedLocationId
-  const chosen = candidates.find((person) => String(person.id) === choice)
-  if (data.past) return null
-
-  function pick(value) {
-    setChoice(value)
-    setFeeError(null)
-    setAsDefault(false)
-    const person = candidates.find((item) => String(item.id) === value)
-    setFee(person ? centsToInput(person.defaultFeeCents) : '')
-  }
-
-  async function submit(event) {
-    event.preventDefault()
-    let cents
-    if (chosen) {
-      cents = parseEuroToCents(fee)
-      if (cents === null) {
-        setFeeError('Vul een geldig bedrag in, bijvoorbeeld 320 of 320,50.')
-        return
-      }
-    }
-    const vestigingId = Number(locationId)
-    const name = choice === 'eigenaar' ? 'U' : chosen?.name
-    const message = !choice
-      ? 'Locatie toegevoegd. Klanten van deze dealer kunnen deze dag nu boeken.'
-      : `Locatie toegevoegd en ${choice === 'eigenaar' ? 'u bent' : `${name} is`} ingepland. Klik op Bevestigen om het definitief te maken.`
-    const ok = await run(async () => {
-      const added = await adminApi(`/dag/${data.date}/locaties`, { method: 'POST', body: { vestigingId, pauzeAan: breakEnabled } })
-      if (!choice) return added
-      const body = choice === 'eigenaar' ? { vestigingId, opdrachtnemerId: null } : { vestigingId, opdrachtnemerId: Number(choice), vergoedingCenten: cents, alsStandaard: asDefault }
-      try {
-        return await adminApi(`/dag/${data.date}/planningen`, { method: 'POST', body })
-      } catch (error) {
-        // The location is there; show it, and the reason the person could not be planned.
-        show(added)
-        throw error
-      }
-    }, message)
-    if (ok) {
-      setLocationId('')
-      pick('')
-      setOpen(false)
-    }
-  }
-  if (!open) {
-    return (
-      <ActionButton variant="secondary" onClick={() => setOpen(true)}>
-        Locatie toevoegen
-      </ActionButton>
-    )
-  }
-  return (
-    <Panel>
-      <form className="grid gap-4" aria-label="Locatie toevoegen" onSubmit={submit}>
-        <h2 className="text-lg font-semibold">Locatie toevoegen</h2>
-        <p className="text-sm text-ink-600">Een locatie toevoegen zet deze dag open voor klanten van die dealer. Per dealer kan er één locatie per dag zijn.</p>
-        <LocationPicker dealers={data.dealerOptions} value={locationId} onChange={setLocationId} />
-        <div className="grid gap-1">
-          <label htmlFor={personId} className="text-sm font-medium text-ink-700">
-            Opdrachtnemer
-          </label>
-          {candidates.length === 0 && !ownerFree ? (
-            <p className="text-sm text-ink-600">Er is deze dag niemand meer beschikbaar om in te plannen.</p>
-          ) : (
-            <>
-              <select id={personId} className={inputClass} value={choice} onChange={(event) => pick(event.target.value)}>
-                <option value="">Nog niemand</option>
-                {ownerFree && <option value="eigenaar">{OWNER_NAME} (uzelf)</option>}
-                {candidates.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.letter}. {person.name}
-                    {person.kind === 'loondienst' ? ' (loondienst)' : ''}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-ink-600">Alleen wie deze dag beschikbaar is en nog nergens staat ingepland.</p>
-            </>
-          )}
-        </div>
-        {chosen && (
-          <>
-            <FeeField label={`Vergoeding voor deze dag${chosen.kind === 'zzp' ? ' (excl. btw)' : ''}`} value={fee} onChange={setFee} error={feeError} />
-            <label className="flex items-center gap-2 text-sm text-ink-700">
-              <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={asDefault} onChange={(event) => setAsDefault(event.target.checked)} />
-              Maak dit de standaardvergoeding van {chosen.name}
-            </label>
-          </>
-        )}
-        <ErrorText error={feeError} />
-        <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
-          <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={breakEnabled} onChange={(event) => setBreakEnabled(event.target.checked)} />
-          Lunchpauze van 30 minuten na het derde tijdslot
-        </label>
-        <div className="flex gap-2">
-          <ActionButton type="submit" disabled={!locationId}>
-            Toevoegen
-          </ActionButton>
-          {data.locations.length > 0 && (
-            <ActionButton variant="ghost" onClick={() => setOpen(false)}>
-              Sluiten
-            </ActionButton>
-          )}
-        </div>
-      </form>
-    </Panel>
-  )
-}
-
 function DayViewPage() {
   const { date } = useParams()
   const state = useAdminData(`/dag/${date}`)
   // Coming back from a customer: unfold the location that customer belongs to.
   const reopen = useLocation().state?.open ?? null
-  const [flashElement, flash] = useFlash()
-  const [busy, setBusy] = useState(false)
-  const [zeroNames, setZeroNames] = useState([])
-  const zeroRef = useRef(null)
-
+  const { busy, act, confirmDay, flashElement, zeroDialog } = useDayActions({ date, state })
   // Runs a change, shows the new day and a message. Returns true when it worked.
-  async function run(action, message) {
-    setBusy(true)
-    try {
-      const data = await action()
-      state.setData(data)
-      if (message) flash(message)
-      return true
-    } catch (error) {
-      flash(errorMessage(error), 'error')
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function confirm(zeroConfirmed = false) {
-    setBusy(true)
-    try {
-      const data = await adminApi(`/dag/${date}/bevestigen`, { method: 'POST', body: { nulBevestigd: zeroConfirmed } })
-      zeroRef.current?.close()
-      state.setData(data)
-      const { sent, failed } = data.delivery
-      flash(
-        failed > 0 ? `Bevestigd. ${failed === 1 ? '1 mail is' : `${failed} mails zijn`} niet verstuurd; zie de melding op Home. Het systeem probeert het opnieuw.` : `Bevestigd. ${sent === 1 ? '1 melding' : `${sent} meldingen`} verstuurd.`,
-        failed > 0 ? 'error' : 'success',
-      )
-    } catch (error) {
-      if (error?.data?.error === 'zero_fee') {
-        setZeroNames(error.data.names ?? [])
-        zeroRef.current?.open()
-      } else {
-        flash(errorMessage(error), 'error')
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  const run = (action, message) => act(action, message)
 
   return (
     <div>
@@ -700,12 +452,12 @@ function DayViewPage() {
                 <p className="text-sm font-medium text-flare-900">
                   {data.concepts === 1 ? '1 planning is' : `${data.concepts} planningen zijn`} nog niet bevestigd. De trainers zien nog niets.
                 </p>
-                <ActionButton onClick={() => confirm(false)} disabled={busy}>
+                <ActionButton onClick={() => confirmDay()} disabled={busy}>
                   Bevestigen
                 </ActionButton>
               </div>
             )}
-            <AddLocation key={`${data.date}-${data.locations.length}`} data={data} run={run} show={state.setData} />
+            <PlanLocationFlow key={`${data.date}-${data.locations.length}`} data={data} act={act} busy={busy} startOpen={data.locations.length === 0} />
             {!data.past && data.available.length > 0 && (
               <Panel>
                 <h2 className="text-base font-semibold">Beschikbaar op deze dag</h2>
@@ -727,9 +479,7 @@ function DayViewPage() {
           </div>
         )}
       </LoadState>
-      <ConfirmDialog ref={zeroRef} title={`Vergoeding is ${formatEuro(0)}, klopt dat?`} confirmLabel="Ja, bevestigen" busy={busy} onConfirm={() => confirm(true)}>
-        <p className="text-sm text-ink-700">Geen vergoeding voor: {zeroNames.join(', ')}.</p>
-      </ConfirmDialog>
+      {zeroDialog}
     </div>
   )
 }

@@ -93,7 +93,16 @@ async function pickLocation(scope, { brand, dealer, city }) {
   if (city) await scope.getByRole('radio', { name: new RegExp(`^${city}`) }).check()
 }
 
-test('opening days in the agenda: brand, dealer and location, one by one and several at once', async ({ page, db }) => {
+// The Agenda panel of a date: dealers first, a dealer folds open to its locations.
+async function openLocation(page, { dealer, city }) {
+  const form = page.getByRole('form', { name: 'Vestiging inplannen' })
+  await expect(form.getByRole('heading', { name: /Waar wilt u beschikbaarheid openzetten\?|Nog een vestiging inplannen/ })).toBeVisible()
+  await form.getByRole('list', { name: 'Dealers' }).getByRole('button', { name: new RegExp(`^${dealer}`) }).click()
+  if (city) await form.getByRole('radio', { name: new RegExp(`^${city}`) }).check()
+  return form
+}
+
+test('opening days in the agenda: dealer and location, settings, and several at once', async ({ page, db }) => {
   const dealer = await arrange(db)
   const date = futureDate(9)
   const bulkDates = [futureDate(12), futureDate(13)]
@@ -102,14 +111,18 @@ test('opening days in the agenda: brand, dealer and location, one by one and sev
   await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page')
   await (await showMonthOf(page, date)).click()
-  const editor = page.getByRole('form', { name: `Agenda ${formatDateLong(date)}` })
-  await pickLocation(editor, { brand: 'Ford' })
-  // One dealer with one location for Ford: both are chosen automatically.
-  await expect(editor.getByRole('radio', { name: /^Gomes/ })).toBeChecked()
-  await expect(editor.getByRole('radio', { name: /^Aalsmeer/ })).toBeChecked()
-  await editor.getByRole('checkbox', { name: '14:30 tot 15:45' }).uncheck()
-  await editor.getByRole('button', { name: 'Opslaan' }).click()
-  await expect(page.getByText(/Agenda van .* opgeslagen/)).toBeVisible()
+  // A dealer with one location: opening the dealer chooses it.
+  const flow = await openLocation(page, { dealer: 'Gomes' })
+  await expect(flow.getByRole('radio', { name: /^Aalsmeer/ })).toBeChecked()
+  await flow.getByRole('button', { name: 'Openzetten zonder opdrachtnemer' }).click()
+  await expect(page.getByText('Gomes, Aalsmeer opengezet.')).toBeVisible()
+  const card = page.getByRole('region', { name: /^Gomes,/ })
+  await card.getByRole('button', { name: /Tijdsloten uitklappen/ }).click()
+  await card.getByRole('button', { name: 'Tijdsloten en zichtbaarheid' }).click()
+  await card.getByRole('checkbox', { name: '14:30 tot 15:45' }).uncheck()
+  await card.getByRole('button', { name: 'Opslaan' }).click()
+  await expect(page.getByText('Instellingen opgeslagen.')).toBeVisible()
+  await expect(card.getByTestId('ingeschreven')).toHaveText('0/5 ingeschreven')
   await expect(page.getByRole('button', { name: new RegExp(`^${formatDateLong(date)}, Gomes, Aalsmeer, 0 geboekt, 5 vrij`) })).toBeVisible()
 
   const [day] = await db.select().from(availabilityDays).where(eq(availabilityDays.date, date))
@@ -138,13 +151,15 @@ test('the brand filter shows only the dealers of that brand, also when a dealer 
   await createDealer(db, { name: 'Van Mossel', brandIds: [kia.id], city: 'Breda' })
   const date = futureDate(8)
 
+  // The brand filter is part of opening several dates at once.
   await loginAsAdmin(page, '/beheer/agenda')
+  await page.getByRole('button', { name: 'Meerdere datums tegelijk' }).click()
   await (await showMonthOf(page, date)).click()
-  const editor = page.getByRole('form', { name: `Agenda ${formatDateLong(date)}` })
+  const editor = page.getByRole('form', { name: 'Meerdere datums openzetten' })
   await pickLocation(editor, { brand: 'Kia' })
   await expect(editor.getByRole('radio', { name: /^Broekhuis/ })).toBeVisible()
   await expect(editor.getByRole('radio', { name: /^Van Mossel/ })).toBeVisible()
-  await expect(editor.getByRole('button', { name: 'Opslaan' })).toBeDisabled()
+  await expect(editor.getByRole('button', { name: '1 datum openzetten' })).toBeDisabled()
   await editor.getByRole('radio', { name: /^Van Mossel/ }).check()
   await expect(editor.getByRole('radio', { name: /^Breda/ })).toBeChecked()
 
@@ -162,17 +177,18 @@ test('a day with bookings shows the appointments and cannot simply disappear', a
   await pending(db, dealer, date, '13:15', 'AB123C', 'Anna')
   await loginAsAdmin(page, '/beheer/agenda')
   await (await showMonthOf(page, date)).click()
-  const editor = page.getByRole('form', { name: `Agenda ${formatDateLong(date)}` })
-  await expect(editor.getByRole('radio', { name: /^Aalsmeer/ })).toBeChecked()
-  await expect(editor.getByText('Op deze dag staat 1 actieve boeking.', { exact: false })).toBeVisible()
-  await expect(editor.getByRole('checkbox', { name: /13:15 tot 14:30/ })).toBeDisabled()
-  const appointments = page.getByRole('region', { name: 'Afspraken deze dag' })
-  await expect(appointments).toContainText('13:15 tot 14:30')
-  await expect(appointments).toContainText('Anna Test')
-  await expect(appointments).toContainText('AB-123-C')
-  await editor.getByRole('button', { name: 'Verwijderen' }).click()
-  await page.getByRole('dialog', { name: 'Dag uit de agenda halen' }).getByRole('button', { name: 'Verwijderen' }).click()
-  await expect(editor.getByRole('alert')).toHaveText('Op deze dag staat nog 1 actieve boeking. Annuleer die eerst.')
+  const card = page.getByRole('region', { name: /^Gomes,/ })
+  await expect(card.getByTestId('ingeschreven')).toHaveText('1/6 ingeschreven')
+  await expect(card.getByText('1 te controleren')).toBeVisible()
+  await card.getByRole('button', { name: /Tijdsloten uitklappen/ }).click()
+  const slot = card.getByTestId('tijdslot').filter({ hasText: '13:15 tot 14:30' })
+  await expect(slot).toContainText('Anna Test')
+  await expect(slot).toContainText('AB-123-C')
+  await expect(card.getByTestId('tijdslot').filter({ hasText: '09:00 tot 10:15' })).toContainText('Nog niemand ingeschreven')
+  // A booked slot cannot be switched off, and the location cannot be taken off the day.
+  await card.getByRole('button', { name: 'Tijdsloten en zichtbaarheid' }).click()
+  await expect(card.getByRole('checkbox', { name: /13:15 tot 14:30/ })).toBeDisabled()
+  await expect(card.getByRole('button', { name: 'Locatie weghalen' })).toHaveCount(0)
   expect(await db.select().from(availabilityDays)).toHaveLength(1)
 })
 
@@ -223,14 +239,13 @@ test('a new dealer with brands and two locations can be booked through its link 
     ['Stadhuisplein 1', '1315 RA', 'Almere'],
   ])
 
-  // Open a date in the agenda: Tesla, then the new dealer, then Almere.
+  // Open a date in the agenda: the new dealer, then Almere.
   const date = futureDate(10)
   await page.getByRole('navigation', { name: 'Beheer navigatie' }).getByRole('link', { name: 'Agenda' }).click()
   await (await showMonthOf(page, date)).click()
-  const editor = page.getByRole('form', { name: `Agenda ${formatDateLong(date)}` })
-  await pickLocation(editor, { brand: 'Tesla', city: 'Almere' })
-  await editor.getByRole('button', { name: 'Opslaan' }).click()
-  await expect(page.getByText(/opgeslagen/)).toBeVisible()
+  const flow = await openLocation(page, { dealer: 'Autohuis Nieuw', city: 'Almere' })
+  await flow.getByRole('button', { name: 'Openzetten zonder opdrachtnemer' }).click()
+  await expect(page.getByText('Autohuis Nieuw, Almere opengezet.')).toBeVisible()
 
   // Book through the new link.
   await page.goto(new URL(link).pathname)
@@ -380,10 +395,10 @@ test('the dashboard shows the car with fuel symbols and can look it up again', a
   // The agenda shows the booked slots with the cars.
   await page.getByRole('navigation', { name: 'Beheer navigatie' }).getByRole('link', { name: 'Agenda' }).click()
   await (await showMonthOf(page, date)).click()
-  const appointments = page.getByRole('region', { name: 'Afspraken deze dag' })
-  await expect(appointments).toContainText('09:00 tot 10:15')
-  await expect(appointments).toContainText('Ford Mustang Mach-E')
-  await expect(appointments.getByRole('img', { name: 'Plug-in hybride' })).toBeVisible()
+  const card = page.getByRole('region', { name: /^Gomes,/ })
+  await card.getByRole('button', { name: /Tijdsloten uitklappen/ }).click()
+  await expect(card.getByTestId('tijdslot').filter({ hasText: '09:00 tot 10:15' })).toContainText('Ford Mustang Mach-E')
+  await expect(card.getByTestId('tijdslot').filter({ hasText: '10:15 tot 11:30' }).getByRole('img', { name: 'Plug-in hybride' })).toBeVisible()
 
   // Look up again from the detail page (the test API answers with fixed RDW data).
   await page.goto(`/beheer/boekingen/${later.id}`)

@@ -24,6 +24,7 @@ Branch: `portal` (vanaf `main`, commit 13859df). Er gaat niets naar GitHub voord
 | Controlerondes | klaar: ronde 4 vond niets meer, zie hieronder |
 | Feedback Oscar 14 december: Agenda en ingeplande dag | klaar (menu Beschikbaarheid heet Agenda; oranje dag opent de dag; alle tijdsloten zichtbaar, ook lege en gesloten; vrije plekken bij meer trainers; verversen bij terugkeren in de app en door omlaag te trekken; API 3 tests, e2e 1 op 4 formaten) |
 | Feedback Oscar 14 december: dagweergave dashboard | klaar (locaties ingeklapt met dealer en ingeplande mensen; uitklappen voor details en klanten; klant opent de boeking en Terug gaat naar de dag; Locatie toevoegen vraagt meteen de opdrachtnemer, alleen beschikbare plus Oscar; e2e 2 tests op mobiel en desktop) |
+| Feedback Oscar 14 december: dag beheren in de Agenda | klaar (strook rechts: per vestiging een kaart met opdrachtnemers en X/Y ingeschreven, uitklappen naar alle tijdsloten met namen; lege dag: dealer, vestiging, opdrachtnemer, Bevestigen stuurt direct; Nog een vestiging inplannen; e2e 2 nieuwe tests, 5 aangepast) |
 
 ## Controlerondes
 

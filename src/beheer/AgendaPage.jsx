@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import ActionButton, { buttonClasses } from '../ui/ActionButton.jsx'
+import ActionButton from '../ui/ActionButton.jsx'
 import { adminApi, errorMessage } from './adminApi.js'
 import LocationPicker from './LocationPicker.jsx'
-import { VehicleInfo, customerVehicle } from './VehicleInfo.jsx'
-import { ConfirmDialog, LoadState, PageHeader, Panel, StatusBadge, useAdminData, useFlash } from './ui.jsx'
-import { daySlots, formatSlot } from '../../shared/slots.js'
+import { DayPanel } from './day/DayPanel.jsx'
+import { LoadState, PageHeader, Panel, useAdminData, useFlash } from './ui.jsx'
 import { daysInMonth, formatDateLong, formatDateParts, formatDateShort, formatMonth, todayInAmsterdam, weekdayIndex } from '../../shared/time.js'
 
 const WEEKDAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
@@ -23,167 +22,6 @@ function ErrorText({ error }) {
     <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
       {error}
     </p>
-  )
-}
-
-// The appointments of one day, as in the day plan.
-function DayBookings({ date }) {
-  const plan = useAdminData(`/dagplanning/${date}`)
-  return (
-    <section aria-label="Afspraken deze dag" className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Afspraken deze dag</h3>
-        <span className="flex gap-2">
-          <Link to={`/beheer/dagplanning/${date}`} className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
-            Dagplanning
-          </Link>
-          <a href={`/api/beheer/export.csv?datum=${date}`} className={buttonClasses({ variant: 'secondary', size: 'sm' })} download>
-            CSV
-          </a>
-        </span>
-      </div>
-      <LoadState state={plan}>
-        {(data) =>
-          data.bookings.length === 0 ? (
-            <p className="text-sm text-ink-600">Nog geen afspraken.</p>
-          ) : (
-            <ul className="grid gap-2">
-              {data.bookings.map((booking) => (
-                <li key={booking.id}>
-                  <Link
-                    to={`/beheer/boekingen/${booking.id}`}
-                    className="grid gap-1 rounded-xl border border-ink-100 bg-white p-3 text-sm transition-transform duration-200 ease-premium hover:-translate-y-0.5 hover:border-flare-500"
-                  >
-                    <span className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-ink-950">
-                        {booking.startTime} tot {booking.endTime}
-                      </span>
-                      <StatusBadge status={booking.status} />
-                    </span>
-                    <span className="text-ink-800">
-                      {booking.firstName} {booking.lastName}, <span className="font-heading font-semibold tracking-wider">{booking.licensePlateFormatted}</span>
-                    </span>
-                    <span className="text-ink-700">
-                      <VehicleInfo vehicle={booking.vehicle} fallback={customerVehicle(booking)} compact />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </LoadState>
-    </section>
-  )
-}
-
-function DayEditor({ date, day, dealers, onSaved, onDeleted }) {
-  const [locationId, setLocationId] = useState(day ? String(day.location.id) : '')
-  const [breakEnabled, setBreakEnabled] = useState(day ? day.breakEnabled : true)
-  const [disabled, setDisabled] = useState(day ? day.disabledSlots : [])
-  const [active, setActive] = useState(day ? day.active : true)
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const deleteRef = useRef(null)
-  const booked = useMemo(() => new Set(day ? day.slots.filter((slot) => slot.booked).map((slot) => slot.start) : []), [day])
-  const slots = daySlots({ breakEnabled })
-
-  function toggleSlot(start) {
-    setDisabled((current) => (current.includes(start) ? current.filter((item) => item !== start) : [...current, start]))
-  }
-
-  async function save(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      const validStarts = new Set(slots.map((slot) => slot.start))
-      const saved = await adminApi(`/beschikbaarheid/${date}`, {
-        method: 'PUT',
-        body: { vestigingId: Number(locationId), pauzeAan: breakEnabled, uitgeschakeldeSloten: disabled.filter((start) => validStarts.has(start)), actief: active },
-      })
-      onSaved(saved)
-    } catch (caught) {
-      setError(errorMessage(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      await adminApi(`/beschikbaarheid/${date}`, { method: 'DELETE' })
-      deleteRef.current?.close()
-      onDeleted(date)
-    } catch (caught) {
-      deleteRef.current?.close()
-      setError(errorMessage(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <form onSubmit={save} className="grid gap-4" aria-label={`Agenda ${formatDateLong(date)}`}>
-        <h2 className="text-lg font-semibold first-letter:uppercase">{formatDateLong(date)}</h2>
-        <ErrorText error={error} />
-        {booked.size > 0 && (
-          <p className="text-sm text-ink-600">
-            Op deze dag {booked.size === 1 ? 'staat 1 actieve boeking' : `staan ${booked.size} actieve boekingen`}. Geboekte tijdsloten kunnen niet uit.
-          </p>
-        )}
-        <h3 className="text-base font-semibold">Waar bent u deze dag?</h3>
-        <LocationPicker dealers={dealers} value={locationId} onChange={setLocationId} />
-        {locationId && (
-          <>
-            <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
-              <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={breakEnabled} onChange={(event) => setBreakEnabled(event.target.checked)} />
-              Lunchpauze van 30 minuten na het derde tijdslot
-            </label>
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-medium text-ink-700">Tijdsloten (uitvinken om een slot uit te zetten)</legend>
-              {slots.map((slot) => {
-                const isBooked = booked.has(slot.start)
-                return (
-                  <label key={slot.start} className="flex items-center gap-3 text-sm text-ink-800">
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 accent-flare-700"
-                      checked={!disabled.includes(slot.start)}
-                      disabled={isBooked}
-                      onChange={() => toggleSlot(slot.start)}
-                    />
-                    {formatSlot(slot)}
-                    {isBooked && <span className="text-xs font-semibold text-flare-800">geboekt</span>}
-                  </label>
-                )
-              })}
-            </fieldset>
-            <label className="flex items-center gap-3 text-sm font-medium text-ink-700">
-              <input type="checkbox" className="h-5 w-5 accent-flare-700" checked={active} onChange={(event) => setActive(event.target.checked)} />
-              Zichtbaar voor klanten
-            </label>
-          </>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <ActionButton type="submit" disabled={busy || !locationId}>
-            {busy ? 'Bezig...' : 'Opslaan'}
-          </ActionButton>
-          {day && (
-            <ActionButton variant="secondary" disabled={busy} onClick={() => deleteRef.current?.open()}>
-              Verwijderen
-            </ActionButton>
-          )}
-        </div>
-      </form>
-      {/* Outside the form above: a dialog contains its own form, and forms cannot be nested. */}
-      <ConfirmDialog ref={deleteRef} title="Dag uit de agenda halen" confirmLabel="Verwijderen" confirmVariant="danger" busy={busy} onConfirm={remove}>
-        <p className="text-ink-700">De beschikbaarheid op {formatDateLong(date)} wordt verwijderd. Klanten kunnen deze datum dan niet meer kiezen.</p>
-      </ConfirmDialog>
-    </>
   )
 }
 
@@ -236,9 +74,13 @@ function BulkForm({ dates, dealers, onDone, onClear }) {
 
 function AgendaPage() {
   const today = todayInAmsterdam()
-  const [month, setMonth] = useState(today.slice(0, 7))
+  // ?dag= opens a date (coming back from a booking); state.open unfolds the location of that booking.
+  const [params] = useSearchParams()
+  const askedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('dag') ?? '') ? params.get('dag') : null
+  const reopen = useLocation().state?.open ?? null
+  const [month, setMonth] = useState((askedDay ?? today).slice(0, 7))
   const agenda = useAdminData(`/beschikbaarheid?maand=${month}`)
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(askedDay)
   const [bulk, setBulk] = useState(false)
   const [bulkDates, setBulkDates] = useState([])
   const [flash, showFlash] = useFlash()
@@ -359,15 +201,8 @@ function AgendaPage() {
             )
           }
 
-          const selectedDays = selected ? (byDate.get(selected) ?? []) : []
-          const selectedDay = selectedDays.length === 1 ? selectedDays[0] : null
-          const dayViewLink = selected && (
-            <ActionButton to={`/beheer/dag/${selected}`} variant="secondary" size="sm">
-              Dagweergave
-            </ActionButton>
-          )
           return (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_28rem]">
               <Panel>
                 <div className="mb-4 flex items-center justify-between">
                   <button
@@ -444,57 +279,12 @@ function AgendaPage() {
                         agenda.reload()
                       }}
                     />
-                  ) : selected && (selected < data.today || selectedDays.length > 1) ? (
-                    <div className="grid gap-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-lg font-semibold first-letter:uppercase">{formatDateLong(selected)}</h2>
-                        {dayViewLink}
-                      </div>
-                      {selectedDays.length === 0 ? (
-                        <p className="text-sm text-ink-700">Op deze dag stond niets gepland.</p>
-                      ) : (
-                        <ul className="grid gap-1 text-sm text-ink-700">
-                          {selectedDays.map((item) => (
-                            <li key={item.id}>
-                              {item.dealer.name}, {item.location.name} ({item.location.city})
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <p className="text-sm text-ink-500">
-                        {selected < data.today
-                          ? 'Deze dag ligt in het verleden. In de dagweergave kunt u nog vergoedingen aanpassen.'
-                          : 'Op deze dag staan meerdere locaties. Pas ze aan in de dagweergave.'}
-                      </p>
-                    </div>
                   ) : selected ? (
-                    <div className="grid gap-4">
-                      <div className="flex justify-end">{dayViewLink}</div>
-                    <DayEditor
-                      key={`${selected}-${selectedDay ? JSON.stringify(selectedDay) : 'new'}`}
-                      date={selected}
-                      day={selectedDay}
-                      dealers={data.dealers}
-                      onSaved={() => {
-                        showFlash(`Agenda van ${formatDateShort(selected)} opgeslagen.`)
-                        agenda.reload()
-                      }}
-                      onDeleted={() => {
-                        showFlash(`${formatDateShort(selected)} is uit de agenda gehaald.`)
-                        setSelected(null)
-                        agenda.reload()
-                      }}
-                    />
-                    </div>
+                    <DayPanel key={selected} date={selected} onChanged={agenda.reload} reopen={selected === askedDay ? reopen : null} />
                   ) : (
                     <p className="text-sm text-ink-600">Klik op een dag in de agenda om te zien wat er gepland staat of om een dag open te zetten.</p>
                   )}
                 </Panel>
-                {!bulk && selectedDays.length > 0 && (
-                  <Panel>
-                    <DayBookings key={`${selected}-${selectedDays.reduce((sum, item) => sum + item.pending + item.approved, 0)}`} date={selected} />
-                  </Panel>
-                )}
               </div>
             </div>
           )

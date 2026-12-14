@@ -1,9 +1,9 @@
 // Day view in the dashboard: locations of a day, who is available, planning people (contractors and Oscar),
 // fees, confirming (project numbers and messages), changing and cancelling.
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
-import { availabilityDays, bookings, contractorAvailability, contractors, locations, plannings, projectCounters } from '../db/schema.js'
+import { availabilityDays, bookings, brands, contractorAvailability, contractors, locations, plannings, projectCounters } from '../db/schema.js'
 import { getDaysOfDate, locationsByDealer } from '../services/admin/availability.js'
-import { AdminError } from '../services/admin/bookings.js'
+import { AdminError, vehicleOf } from '../services/admin/bookings.js'
 import { pgConstraint, pgErrorCode, UNIQUE_VIOLATION } from '../db/errors.js'
 import { daySlots } from '../../shared/slots.js'
 import { BOOKING_STATUS, HOLDING_STATUSES } from '../../shared/config.js'
@@ -46,6 +46,8 @@ export async function dayView(db, date, now) {
         .orderBy(asc(bookings.startTime), asc(bookings.seat))
     : []
   const presence = await presenceForBookings(db, bookingRows.map((booking) => booking.id))
+  const brandIds = [...new Set(bookingRows.map((booking) => booking.brandId).filter(Boolean))]
+  const brandNames = new Map(brandIds.length ? (await db.select({ id: brands.id, name: brands.name }).from(brands).where(inArray(brands.id, brandIds))).map((row) => [row.id, row.name]) : [])
   const reports = await presenceDaysOf(db, date)
 
   const locationsOfDay = days.map((day) => {
@@ -80,6 +82,9 @@ export async function dayView(db, date, now) {
         firstName: booking.firstName,
         lastName: booking.lastName,
         licensePlateFormatted: booking.licensePlate ? formatLicensePlate(booking.licensePlate) : null,
+        brand: brandNames.get(booking.brandId) ?? null,
+        model: booking.model,
+        vehicle: vehicleOf(booking, brandNames.get(booking.brandId) ?? null),
         status: booking.status,
         pending: booking.status === BOOKING_STATUS.PENDING,
         presence: presence.get(booking.id) ?? null,

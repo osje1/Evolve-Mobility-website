@@ -24,7 +24,7 @@ const onderwerpen = [
   'Dealerintroductie',
   'Modelintroductie, roadshow of productdemonstratie',
   'Automotive- of mobiliteitsevenement',
-  'EV-gebruikerstraining voor particulieren',
+  'Particulier: met welke dealers werken jullie samen?',
   'Overig',
 ]
 

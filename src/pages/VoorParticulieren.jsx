@@ -88,9 +88,6 @@ function VoorParticulieren() {
           <Sparkles className="h-4 w-4 text-flare-600" strokeWidth={2} />
           Bijna iedereen leert iets nieuws tijdens de training
         </div>
-        <Button to="/contact" variant="secondary">
-          Neem contact op
-        </Button>
       </Hero>
 
       <section id="wat-leer-je-tijdens-de-training" className="scroll-mt-24 bg-white px-6 py-24 lg:px-10 lg:py-32">
@@ -172,18 +169,21 @@ function VoorParticulieren() {
       <section className="bg-white px-6 py-24 text-center lg:px-10 lg:py-32">
         <Reveal>
           <h2 className="mx-auto max-w-xl font-heading text-2xl font-semibold text-ink-950 lg:text-3xl">
-            Binnenkort kun je rechtstreeks bij ons een gebruikerstraining inplannen.
+            Een training plan je via je dealer.
           </h2>
         </Reveal>
         <Reveal delay={0.1}>
           <p className="mx-auto mt-4 max-w-xl text-ink-600">
-            Tot die tijd kun je alvast contact met ons opnemen om de mogelijkheden te bespreken.
+            Wij werken samen met een select aantal dealers. Heb je je elektrische auto gekocht bij een van deze dealers? Dan kun je van ons een persoonlijke link ontvangen waarmee je een moment voor je training inplant.
+          </p>
+          <p className="mx-auto mt-4 max-w-xl text-ink-600">
+            Rechtstreeks bij ons een training boeken of betalen is niet mogelijk. Wil je weten met welke dealers wij samenwerken? Neem dan gerust contact met ons op.
           </p>
         </Reveal>
         <Reveal delay={0.18}>
           <div className="mt-8 flex justify-center">
             <Button to="/contact" variant="primary">
-              Neem contact op
+              Vraag welke dealers aangesloten zijn
             </Button>
           </div>
         </Reveal>

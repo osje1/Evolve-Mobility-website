@@ -1,12 +1,13 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import ActionButton from '../../ui/ActionButton.jsx'
 import { adminApi } from '../adminApi.js'
-import { ConfirmDialog, StatusBadge } from '../ui.jsx'
+import { StatusBadge } from '../ui.jsx'
 import { formatSlot } from '../../../shared/slots.js'
 import { ContractorPicker, plannable, useContractorChoice } from './ContractorPicker.jsx'
 import { LocationSettings } from './LocationSettings.jsx'
+import { CancelLocation } from './CancelLocation.jsx'
 import { VehicleInfo, customerVehicle } from '../VehicleInfo.jsx'
 
 // Booked customers against places: open time slots times the number of people per slot.
@@ -120,7 +121,6 @@ function AddContractor({ location, data, act, busy }) {
 export function LocationCard({ location, data, act, busy, startOpen = false, back }) {
   const [open, setOpen] = useState(startOpen)
   const detailsId = useId()
-  const removeRef = useRef(null)
   const { booked, seats } = seatsOf(location)
   const pending = location.customers.filter((customer) => customer.pending).length
   const run = (action, message) => act(action, message)
@@ -164,28 +164,13 @@ export function LocationCard({ location, data, act, busy, startOpen = false, bac
             <div className="grid gap-2">
               <AddContractor location={location} data={data} act={act} busy={busy} />
               <LocationSettings key={JSON.stringify([location.breakEnabled, location.disabledSlots, location.active])} location={location} date={data.date} run={run} />
-              {location.people.length === 0 && booked === 0 && (
-                <ActionButton size="sm" variant="ghost" onClick={() => removeRef.current?.open()}>
-                  Locatie weghalen
-                </ActionButton>
-              )}
+              <div>
+                <CancelLocation location={location} date={data.date} act={act} busy={busy} />
+              </div>
             </div>
           )}
         </div>
       )}
-      <ConfirmDialog
-        ref={removeRef}
-        title="Locatie weghalen?"
-        confirmLabel="Weghalen"
-        confirmVariant="danger"
-        busy={busy}
-        onConfirm={async () => {
-          removeRef.current?.close()
-          await act(() => adminApi(`/dag/${data.date}/locaties/${location.location.id}`, { method: 'DELETE' }), `${location.dealer.name} is van deze dag gehaald.`)
-        }}
-      >
-        <p className="text-sm text-ink-700">Klanten van {location.dealer.name} kunnen deze datum dan niet meer kiezen.</p>
-      </ConfirmDialog>
     </section>
   )
 }

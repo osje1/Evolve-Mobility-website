@@ -169,7 +169,7 @@ test('the brand filter shows only the dealers of that brand, also when a dealer 
   await expect(editor.getByRole('radio', { name: /^Utrecht/ })).toBeChecked()
 })
 
-test('a day with bookings shows the appointments and cannot simply disappear', async ({ page, db, consoleGuard }) => {
+test('a day with bookings shows the appointments and can only be taken off by cancelling it', async ({ page, db, consoleGuard }) => {
   consoleGuard.allow(/status of 409/)
   const dealer = await arrange(db)
   const date = futureDate(8)
@@ -185,10 +185,11 @@ test('a day with bookings shows the appointments and cannot simply disappear', a
   await expect(slot).toContainText('Anna Test')
   await expect(slot).toContainText('AB-123-C')
   await expect(card.getByTestId('tijdslot').filter({ hasText: '09:00 tot 10:15' })).toContainText('Nog niemand ingeschreven')
-  // A booked slot cannot be switched off, and the location cannot be taken off the day.
+  // A booked slot cannot be switched off, and the location only goes by cancelling the day (with mails).
   await card.getByRole('button', { name: 'Tijdsloten en zichtbaarheid' }).click()
   await expect(card.getByRole('checkbox', { name: /13:15 tot 14:30/ })).toBeDisabled()
-  await expect(card.getByRole('button', { name: 'Locatie weghalen' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Dealer weghalen' })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Dag bij Gomes annuleren' })).toBeVisible()
   expect(await db.select().from(availabilityDays)).toHaveLength(1)
 })
 

@@ -8,13 +8,13 @@ import { failedNotices, feeOverview, getContractor, listContractors, updateContr
 import { retryFailedNotices } from '../portal/notices.js'
 import { currentMonth } from '../portal/fees.js'
 import { addLocationSchema, adminPresenceSchema, confirmSchema, presenceFilterSchema, contractorUpdateSchema, inviteSchema, monthQuery, planSchema, planningUpdateSchema } from '../portal/schemas.js'
-import { addLocation, cancelPlanning, confirmDay, dayView, planPerson, removeLocation, updatePlanning } from '../portal/planning.js'
+import { addLocation, cancelLocationDay, cancelPlanning, confirmDay, dayView, planPerson, removeLocation, updatePlanning } from '../portal/planning.js'
 import { saveLocationDay } from '../services/admin/availability.js'
 import { finalizeDay, markPdfDownloaded, presenceReport, registerPresence, reopenDay, signatureOf, undownloadedBefore } from '../portal/presence.js'
 import { presencePdf, presencePdfName } from '../portal/presencePdf.js'
 import { locationsByDealer } from '../services/admin/availability.js'
 import { cleanupCutoff } from '../services/admin/cleanup.js'
-import { cleanupSchema } from '../services/admin/schemas.js'
+import { cleanupSchema, explanationSchema } from '../services/admin/schemas.js'
 import { fieldErrors } from '../../shared/validation.js'
 import { todayInAmsterdam } from '../../shared/time.js'
 import { OWNER_NAME } from '../../shared/portal.js'
@@ -152,6 +152,10 @@ export const portalAdminRoutes = [
   route('DELETE', /^\/api\/beheer\/dag\/([^/]+)\/locaties\/(\d+)$/, async ({ db, params: [date, locationId], ctx }) =>
     json(200, await removeLocation(db, toDate(date), toId(locationId), ctx.now())),
   ),
+  route('POST', /^\/api\/beheer\/dag\/([^/]+)\/locaties\/(\d+)\/annuleren$/, async ({ db, request, params: [date, locationId], ctx }) => {
+    const input = await parseBody(explanationSchema, request)
+    return json(200, await cancelLocationDay(db, toDate(date), toId(locationId), { explanation: input.toelichting }, ctx.now()))
+  }),
   route('POST', /^\/api\/beheer\/dag\/([^/]+)\/planningen$/, async ({ db, request, params: [date], ctx }) =>
     json(200, await planPerson(db, toDate(date), await parseBody(planSchema, request), ctx.now())),
   ),

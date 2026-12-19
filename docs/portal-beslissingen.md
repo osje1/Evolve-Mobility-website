@@ -100,9 +100,9 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Daarna "Opdrachtnemer selecteren"**: alleen opdrachtnemers die die dag in hun portaal beschikbaar zijn en nog nergens staan ingepland, plus Oscar zelf. De standaardvergoeding staat ingevuld en kan worden aangepast. "Nog niemand" mag ook; dan heet de knop "Openzetten zonder opdrachtnemer".
 - **Bevestigen stuurt direct**: Bevestigen zet de vestiging open, plant de opdrachtnemer in en bevestigt meteen, zodat die direct de mail en het agenda-item krijgt. Bij een vergoeding van € 0 komt eerst de bekende vraag. Voor Oscar zelf gaat er geen mail uit.
 - **Per vestiging een kaart**: dealer, vestiging, de gekoppelde opdrachtnemers en "X/Y ingeschreven". Y is het aantal plekken: open tijdsloten maal het aantal mensen per tijdslot (bij twee trainers dus 12). Het pijltje klapt alle tijdsloten uit, met naam, kenteken en auto, of "Nog niemand ingeschreven" / "Gesloten".
-- **In de uitgeklapte kaart** staan ook "Opdrachtnemer toevoegen", "Tijdsloten en zichtbaarheid" en (zonder boekingen en mensen) "Locatie weghalen". Vergoedingen aanpassen, verplaatsen, annuleren en presentie blijven in de Dagweergave.
+- **In de uitgeklapte kaart** staan ook "Opdrachtnemer toevoegen", "Tijdsloten en zichtbaarheid" en "Dealer weghalen" of "Dag bij dealer annuleren" (zie hieronder). Vergoedingen aanpassen, verplaatsen, annuleren en presentie blijven in de Dagweergave.
 - **Onderaan "Nog een vestiging inplannen"**, met dezelfde stappen.
-- **Een andere vestiging op een dag zetten** gaat voortaan via Locatie weghalen en opnieuw inplannen, in plaats van de vestiging in de oude editor te wijzigen.
+- **Een andere vestiging op een dag zetten** gaat voortaan via Dealer weghalen en opnieuw inplannen, in plaats van de vestiging in de oude editor te wijzigen.
 - **Klant openen en Terug**: een naam in een tijdslot opent de boeking; "Terug naar de dag" brengt Oscar naar dezelfde dag in de Agenda, met dezelfde kaart uitgeklapt.
 - **Meerdere datums tegelijk** werkt zoals voorheen (met het merkfilter).
 
@@ -119,3 +119,13 @@ Keuzes die tijdens het bouwen zijn gemaakt, met de reden. Aanvullend op de antwo
 - **Volgorde**: back-up, dan migratie 0007 op neondb, dan pas de code naar main. Omgekeerd zou het boeken door klanten breken, omdat de nieuwe code de nieuwe tabellen gebruikt.
 - **`evolve_proef` staat ook op 0007**, zodat de lokale proefomgeving bij de code past.
 - **Pushmeldingen** staan live nog uit tot de VAPID-sleutels in Vercel staan (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Zonder die sleutels slaat de site push stil over; mail en agenda werken gewoon.
+
+## Dag bij een dealer annuleren (wens Oscar, 19 december 2026)
+- **Eén knop per dealerkaart**, in de Agenda (uitgeklapte kaart) en in de Dagweergave, voor elke dag vanaf vandaag. Zijn er klanten of bevestigde mensen, dan heet hij "Dag bij {dealer} annuleren"; anders "Dealer weghalen" (een dealer die per ongeluk is toegevoegd).
+- **Eerst een venster** dat precies zegt wat er gebeurt: welke klanten een annuleringsmail krijgen (met tijd en naam), welke opdrachtnemers een mail krijgen dat de dag niet doorgaat, en dat klanten van die dealer de datum daarna niet meer kunnen kiezen. Zonder klanten en bevestigde opdrachtnemers staat er "Er gaat geen mail uit."
+- **Klanten** (te controleren en goedgekeurd) krijgen de bestaande mail "Uw afspraak is geannuleerd", met een optionele toelichting die Oscar in het venster kan typen. De boeking blijft in Boekingen staan met de status geannuleerd en een regel in de historie.
+- **Opdrachtnemers met een bevestigde planning** krijgen dezelfde annulering als bij losse annulering: mail "Geannuleerd: ..." met een agenda-item dat de afspraak weghaalt, plus push als die aanstaat. Het projectnummer blijft bewaard en wordt nooit opnieuw gebruikt. Concepten verdwijnen zonder bericht; Oscar zelf krijgt geen mail.
+- **Alles in één keer**: de dag sluit, boekingen en planningen worden geannuleerd, daarna gaan de mails uit. Een mislukte mail laat de annulering niet mislukken: klantmails zijn opnieuw te versturen bij de boeking, berichten aan opdrachtnemers staan in de melding op Home en worden opnieuw geprobeerd.
+- **Tussen de klantmails zit een korte pauze** (0,6 seconde), omdat Resend maar een paar mails per seconde toestaat.
+- **Een klant die precies tijdens het annuleren boekt**, wacht tot de annulering klaar is en krijgt dan de melding dat de dag niet meer beschikbaar is (de boeking zet een lock op de dag).
+- **Een dag die al is afgerond** (presentie) kan niet worden geannuleerd; eerst in de Dagweergave opnieuw openen. Een dag in het verleden ook niet.

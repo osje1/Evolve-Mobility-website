@@ -31,6 +31,12 @@ function transportName() {
   return process.env.MAIL_TRANSPORT ?? (process.env.VERCEL ? 'resend' : 'file')
 }
 
+// Pause between mails sent one after another (for example to every customer of a cancelled day). Resend
+// allows only a few requests per second; local transports need no pause.
+export function mailGapMs() {
+  return transportName() === 'resend' ? 600 : 0
+}
+
 // Resend error names for a reused idempotency key: the first request was (or is being) handled.
 const IDEMPOTENCY_CONFLICTS = new Set(['invalid_idempotent_request', 'concurrent_idempotent_requests'])
 

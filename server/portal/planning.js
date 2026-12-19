@@ -1,15 +1,17 @@
 // Day view in the dashboard: locations of a day, who is available, planning people (contractors and Oscar),
 // fees, confirming (project numbers and messages), changing and cancelling.
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
-import { availabilityDays, bookings, brands, contractorAvailability, contractors, locations, plannings, projectCounters } from '../db/schema.js'
+import { availabilityDays, bookingEvents, bookings, brands, contractorAvailability, contractors, locations, plannings, presenceDays, projectCounters } from '../db/schema.js'
 import { getDaysOfDate, locationsByDealer } from '../services/admin/availability.js'
 import { AdminError, vehicleOf } from '../services/admin/bookings.js'
 import { pgConstraint, pgErrorCode, UNIQUE_VIOLATION } from '../db/errors.js'
 import { daySlots } from '../../shared/slots.js'
-import { BOOKING_STATUS, HOLDING_STATUSES } from '../../shared/config.js'
+import { BOOKING_STATUS, HOLDING_STATUSES, MAIL_TYPES } from '../../shared/config.js'
 import { normalizeTime, parseDate, todayInAmsterdam } from '../../shared/time.js'
 import { OWNER_NAME, contractorName, formatEuro, formatProjectNumber } from '../../shared/portal.js'
 import { formatLicensePlate } from '../../shared/validation.js'
+import { mailGapMs } from '../mail/mailer.js'
+import { sendBookingMail } from '../services/notifications.js'
 import { deliverNotices, queueNotice } from './notices.js'
 import { presenceForBookings, presenceDaysOf } from './presence.js'
 
@@ -240,21 +242,91 @@ export async function updatePlanning(db, id, input, now) {
 
 // A concept simply disappears. A confirmed planning is cancelled: its project number stays in the database
 // (and is never used again), the calendar item disappears and the contractor gets a message.
+async function cancelPlanningRow(tx, planning, now) {
+  if (planning.status === 'concept') {
+    await tx.delete(plannings).where(eq(plannings.id, planning.id))
+    return []
+  }
+  await tx.update(plannings).set({ status: 'geannuleerd', cancelledAt: now, version: planning.version + 1, updatedAt: now }).where(eq(plannings.id, planning.id))
+  return queueNotice(tx, { planningId: planning.id, contractorId: planning.contractorId, type: 'geannuleerd' })
+}
+
 export async function cancelPlanning(db, id, now) {
   let noticeIds = []
   let date
   await db.transaction(async (tx) => {
     const planning = await loadPlanning(tx, id)
     date = planning.date
-    if (planning.status === 'concept') {
-      await tx.delete(plannings).where(eq(plannings.id, id))
-      return
-    }
-    await tx.update(plannings).set({ status: 'geannuleerd', cancelledAt: now, version: planning.version + 1, updatedAt: now }).where(eq(plannings.id, id))
-    noticeIds = await queueNotice(tx, { planningId: id, contractorId: planning.contractorId, type: 'geannuleerd' })
+    noticeIds = await cancelPlanningRow(tx, planning, now)
   })
   await deliverNotices(db, noticeIds, now)
   return dayView(db, date, now)
+}
+
+const pause = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve())
+
+// Cancels a dealer on a day in one go: the day closes for customers, every booking still holding a slot is
+// cancelled, concepts disappear and confirmed people are cancelled. Afterwards every contractor and every
+// customer gets a message. Also used to take away a dealer added by mistake (then nobody gets a message).
+export async function cancelLocationDay(db, date, locationId, { explanation = null } = {}, now) {
+  assertNotPast(date, now, 'Een dag in het verleden kan niet meer worden geannuleerd.')
+  let noticeIds = []
+  let bookingIds = []
+  let people = 0
+  await db.transaction(async (tx) => {
+    // Deleting the day row first waits for a booking that is just being made (it share locks the row) and
+    // keeps new bookings out.
+    const [day] = await tx
+      .delete(availabilityDays)
+      .where(and(eq(availabilityDays.date, date), eq(availabilityDays.locationId, locationId)))
+      .returning({ id: availabilityDays.id })
+    if (!day) throw new AdminError(404, 'not_found', 'Deze locatie staat niet (meer) op deze dag.')
+    const [report] = await tx
+      .select({ finalizedAt: presenceDays.finalizedAt })
+      .from(presenceDays)
+      .where(and(eq(presenceDays.date, date), eq(presenceDays.locationId, locationId)))
+    if (report?.finalizedAt) throw conflict('Deze dag is al afgerond. Open de dag eerst opnieuw in de Dagweergave.')
+
+    const held = await tx
+      .select({ id: bookings.id, status: bookings.status })
+      .from(bookings)
+      .where(and(eq(bookings.date, date), eq(bookings.locationId, locationId), inArray(bookings.status, HOLDING_STATUSES)))
+      .for('update')
+    for (const booking of held) {
+      await tx.update(bookings).set({ status: BOOKING_STATUS.CANCELLED, cancelledAt: now, reason: explanation }).where(eq(bookings.id, booking.id))
+      await tx.insert(bookingEvents).values({
+        bookingId: booking.id,
+        actor: 'beheerder',
+        type: 'geannuleerd',
+        details: { van: booking.status, toelichting: Boolean(explanation), dagGeannuleerd: true },
+      })
+    }
+    bookingIds = held.map((booking) => booking.id)
+
+    const planned = await tx
+      .select()
+      .from(plannings)
+      .where(and(eq(plannings.date, date), eq(plannings.locationId, locationId), ne(plannings.status, 'geannuleerd')))
+      .for('update')
+    for (const planning of planned) {
+      if (planning.status === 'bevestigd' && !planning.owner) people += 1
+      noticeIds.push(...(await cancelPlanningRow(tx, planning, now)))
+    }
+  })
+
+  const contractorDelivery = await deliverNotices(db, noticeIds, now)
+  const customerDelivery = { sent: 0, failed: 0 }
+  for (const [index, bookingId] of bookingIds.entries()) {
+    if (index > 0) await pause(mailGapMs())
+    const result = await sendBookingMail(db, bookingId, MAIL_TYPES.CANCELLATION)
+    if (result.ok) customerDelivery.sent += 1
+    else customerDelivery.failed += 1
+  }
+  return {
+    ...(await dayView(db, date, now)),
+    cancelled: { bookings: bookingIds.length, people },
+    delivery: { contractors: contractorDelivery, customers: customerDelivery },
+  }
 }
 
 // Next sequence number for a contractor in the month of the work day. Raised in one statement, so two

@@ -5,7 +5,7 @@ import { confirmedPlanning, createTrainer } from './portalFixtures.js'
 import { schema } from '../../server/db/client.js'
 import { formatDateLong, formatMonth } from '../../shared/time.js'
 
-const { contractorAvailability, plannings } = schema
+const { availabilityDays, bookings, contractorAvailability, plannings } = schema
 
 test.beforeEach(({ consoleGuard }) => consoleGuard.allow(/status of 401/))
 
@@ -139,4 +139,75 @@ test('agenda panel: two locations each show their own time slots and customers',
   await expect(page).toHaveURL(new RegExp(`/beheer/agenda\\?dag=${date}$`))
   await expect(page.getByRole('region', { name: /^Gomes,/ }).getByRole('link', { name: 'Gijs Gomeskant' })).toBeVisible()
   await expect(page.getByRole('region', { name: /^Van Dijk,/ }).getByTestId('tijdslot')).toHaveCount(0)
+})
+
+test('agenda panel: cancelling a dealer on a day mails its customers and trainer, the other dealer stays', async ({ page, db }) => {
+  const ford = await createBrand(db, 'Ford')
+  const gomes = await createDealer(db, { name: 'Gomes', brandIds: [ford.id], city: 'Aalsmeer' })
+  const vanDijk = await createDealer(db, { name: 'Van Dijk', brandIds: [ford.id], city: 'Utrecht' })
+  const sanne = await createTrainer(db, { firstName: 'Sanne', lastName: 'de Boer', email: 'sanne@voorbeeld.nl' })
+  const bram = await createTrainer(db, { firstName: 'Bram', lastName: 'Jansen', email: 'bram@voorbeeld.nl' })
+  const date = futureDate(13)
+  for (const [dealer, trainer] of [[gomes, sanne], [vanDijk, bram]]) {
+    await createDay(db, { date, locationId: dealer.location.id })
+    await confirmedPlanning(db, { contractorId: trainer.id, date, locationId: dealer.location.id })
+  }
+  await insertBooking(db, { date, startTime: '09:00', endTime: '10:15', locationId: gomes.location.id, dealerId: gomes.dealer.id, status: 'goedgekeurd', firstName: 'Fenna', lastName: 'Gomeskant', licensePlate: 'GG111G', email: 'fenna@voorbeeld.nl' })
+  await insertBooking(db, { date, startTime: '10:15', endTime: '11:30', locationId: vanDijk.location.id, dealerId: vanDijk.dealer.id, status: 'goedgekeurd', firstName: 'Joost', lastName: 'Dijkkant', licensePlate: 'HH222H', email: 'joost@voorbeeld.nl' })
+
+  await loginAsAdmin(page, '/beheer/agenda')
+  const mailsBefore = (await readMails()).length
+  await (await showMonthOf(page, date)).click()
+  const gomesCard = page.getByRole('region', { name: /^Gomes,/ })
+  await gomesCard.getByRole('button', { name: /Tijdsloten uitklappen/ }).click()
+  await gomesCard.getByRole('button', { name: 'Dag bij Gomes annuleren' }).click()
+
+  // The dialog says who gets a mail before anything happens.
+  const dialog = page.getByRole('dialog', { name: 'Dag bij Gomes annuleren?' })
+  await expect(dialog.getByRole('list', { name: 'Klanten die een mail krijgen' })).toHaveText('09:00 Fenna Gomeskant')
+  await expect(dialog).toContainText('Sanne de Boer krijgt een mail dat de dag niet doorgaat')
+  await expect(dialog).toContainText('Klanten van Gomes kunnen deze datum daarna niet meer kiezen.')
+  await dialog.getByLabel('Toelichting voor de klanten (optioneel)').fill('De showroom is die dag gesloten.')
+  await page.screenshot({ path: `screenshots/beheer-agenda-dag-annuleren-${test.info().project.name}.png`, fullPage: true })
+  await dialog.getByRole('button', { name: 'Dag annuleren' }).click()
+  await expect(page.getByText('Dag bij Gomes geannuleerd. 1 klant en 1 opdrachtnemer hebben een mail gekregen.')).toBeVisible()
+
+  await expect(page.getByRole('region', { name: /^Gomes,/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /^Van Dijk,/ }).getByTestId('ingeschreven')).toHaveText('1/6 ingeschreven')
+  await expect(page.getByRole('button', { name: new RegExp(`^${formatDateLong(date)}, Van Dijk, Utrecht`) })).toBeVisible()
+  const mails = (await readMails()).slice(mailsBefore)
+  const to = (address) => mails.filter((mail) => JSON.stringify(mail.to).includes(address))
+  expect(to('fenna@voorbeeld.nl').map((mail) => mail.subject)).toEqual(['Uw afspraak is geannuleerd'])
+  expect(to('fenna@voorbeeld.nl')[0].text).toContain('De showroom is die dag gesloten.')
+  expect(to('sanne@voorbeeld.nl').map((mail) => mail.subject)).toEqual([expect.stringMatching(/^(Wijziging op korte termijn\. )?Geannuleerd: /)])
+  expect(to('joost@voorbeeld.nl')).toHaveLength(0)
+  expect(to('bram@voorbeeld.nl')).toHaveLength(0)
+  const statuses = (await db.select().from(bookings).where(eq(bookings.date, date))).map((row) => [row.firstName, row.status]).sort()
+  expect(statuses).toEqual([['Fenna', 'geannuleerd'], ['Joost', 'goedgekeurd']])
+})
+
+test('agenda panel: a dealer added by mistake is taken away without any mail', async ({ page, db }) => {
+  const ford = await createBrand(db, 'Ford')
+  await createDealer(db, { name: 'Gomes', brandIds: [ford.id], city: 'Aalsmeer' })
+  const date = futureDate(14)
+  await loginAsAdmin(page, '/beheer/agenda')
+  const mailsBefore = (await readMails()).length
+  await (await showMonthOf(page, date)).click()
+  const flow = page.getByRole('form', { name: 'Vestiging inplannen' })
+  await flow.getByRole('list', { name: 'Dealers' }).getByRole('button', { name: /^Gomes/ }).click()
+  await flow.getByRole('button', { name: 'Openzetten zonder opdrachtnemer' }).click()
+  const card = page.getByRole('region', { name: /^Gomes,/ })
+  await expect(card).toBeVisible()
+
+  await card.getByRole('button', { name: /Tijdsloten uitklappen/ }).click()
+  await card.getByRole('button', { name: 'Dealer weghalen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Gomes van deze dag weghalen?' })
+  await expect(dialog).toContainText('Er gaat geen mail uit.')
+  await expect(dialog.getByLabel('Toelichting voor de klanten (optioneel)')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Weghalen' }).click()
+  await expect(page.getByText('Gomes is van deze dag gehaald.')).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Gomes,/ })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Waar wilt u beschikbaarheid openzetten?' })).toBeVisible()
+  expect(await db.select().from(availabilityDays)).toHaveLength(0)
+  expect((await readMails()).slice(mailsBefore)).toHaveLength(0)
 })

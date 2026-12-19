@@ -46,6 +46,7 @@ export function useDayActions({ date, state, onChanged }) {
 
   // Runs a change that answers with the new day. With confirmAfter the day is confirmed right after.
   // When it fails halfway (a location added, the person not), the day is loaded again to show what is there.
+  // message: a text, or a function of the answer that gives { text, tone }.
   async function act(action, message, { confirmAfter = false } = {}) {
     setBusy(true)
     let data
@@ -61,7 +62,12 @@ export function useDayActions({ date, state, onChanged }) {
     show(data)
     setBusy(false)
     if (confirmAfter) return confirmDay(message)
-    if (message) flash(message)
+    if (typeof message === 'function') {
+      const { text, tone } = message(data)
+      flash(text, tone)
+    } else if (message) {
+      flash(message)
+    }
     return true
   }
 

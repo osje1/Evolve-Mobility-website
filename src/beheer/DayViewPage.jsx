@@ -10,6 +10,7 @@ import { ErrorText, FeeField, centsToInput } from './day/fee.jsx'
 import { LocationSettings } from './day/LocationSettings.jsx'
 import { PlanLocationFlow } from './day/PlanLocationFlow.jsx'
 import { useDayActions } from './day/useDayActions.jsx'
+import { CancelLocation } from './day/CancelLocation.jsx'
 import SignaturePad from '../ui/SignaturePad.jsx'
 
 const PERSON_STATUS = { concept: 'Nog niet bevestigd', bevestigd: 'Bevestigd' }
@@ -281,7 +282,6 @@ function PeopleSummary({ people }) {
 // One location of the day. Folded it shows the dealer, who is planned and the numbers; unfolded also the
 // settings, planning people and the customer list.
 function LocationBlock({ location, data, run, startOpen }) {
-  const removeRef = useRef(null)
   const detailsId = useId()
   const [open, setOpen] = useState(startOpen)
   const booked = location.slots.reduce((sum, slot) => sum + slot.bookedCount, 0)
@@ -299,11 +299,7 @@ function LocationBlock({ location, data, run, startOpen }) {
             {booked} geboekt, {location.free} {location.free === 1 ? 'tijdslot' : 'tijdsloten'} vrij, {location.capacity} {location.capacity === 1 ? 'klant' : 'klanten'} per tijdslot
           </p>
         </div>
-        {!data.past && location.people.length === 0 && booked === 0 && (
-          <ActionButton size="sm" variant="ghost" onClick={() => removeRef.current?.open()}>
-            Locatie weghalen
-          </ActionButton>
-        )}
+        {!data.past && <CancelLocation location={location} date={data.date} act={run} />}
       </div>
       <PeopleSummary people={location.people} />
       {location.overbooked.length > 0 && (
@@ -396,18 +392,6 @@ function LocationBlock({ location, data, run, startOpen }) {
       </section>
       </div>
       )}
-      <ConfirmDialog
-        ref={removeRef}
-        title="Locatie weghalen?"
-        confirmLabel="Weghalen"
-        confirmVariant="danger"
-        onConfirm={async () => {
-          removeRef.current?.close()
-          await run(() => adminApi(`/dag/${data.date}/locaties/${location.location.id}`, { method: 'DELETE' }), `${location.dealer.name} is van deze dag gehaald.`)
-        }}
-      >
-        <p className="text-sm text-ink-700">Klanten van {location.dealer.name} kunnen deze datum dan niet meer kiezen.</p>
-      </ConfirmDialog>
     </Panel>
   )
 }

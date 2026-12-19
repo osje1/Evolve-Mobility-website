@@ -41,8 +41,10 @@ export async function activeBrandsForDealer(db, dealerId) {
 }
 
 // Availability days of this dealer's active locations within a date range.
-async function dealerDays(db, dealerId, fromDate, toDate) {
-  return db
+// lock: inside the booking transaction the day row is share locked, so a booking waits for a cancellation
+// of that day (which deletes the row) and then sees the day is gone.
+async function dealerDays(db, dealerId, fromDate, toDate, { lock = false } = {}) {
+  const query = db
     .select({
       date: availabilityDays.date,
       breakEnabled: availabilityDays.breakEnabled,
@@ -66,6 +68,7 @@ async function dealerDays(db, dealerId, fromDate, toDate) {
       ),
     )
     .orderBy(asc(availabilityDays.date))
+  return lock ? query.for('share', { of: availabilityDays }) : query
 }
 
 // Holding bookings on the given days, grouped by date and location. Since the portal there can be several
@@ -113,8 +116,8 @@ export async function getCalendar(db, dealer, now) {
   }
 }
 
-async function findDealerDay(db, dealerId, date) {
-  const [day] = await dealerDays(db, dealerId, date, date)
+async function findDealerDay(db, dealerId, date, options) {
+  const [day] = await dealerDays(db, dealerId, date, date, options)
   return day ?? null
 }
 
@@ -163,7 +166,7 @@ export async function createBooking(db, dealer, input, now) {
 
   try {
     return await db.transaction(async (tx) => {
-      const day = await findDealerDay(tx, dealer.id, input.date)
+      const day = await findDealerDay(tx, dealer.id, input.date, { lock: true })
       if (!day) throw new BookingError(409, 'day_unavailable', DAY_UNAVAILABLE_MESSAGE)
 
       const slot = findSlot(input.startTime, { breakEnabled: day.breakEnabled })

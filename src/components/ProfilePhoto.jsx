@@ -17,7 +17,7 @@ function ProfilePhoto({ className = 'h-28 w-28' }) {
         alt="Oscar Spermon"
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-cover object-bottom transition-[filter] duration-300 ease-premium group-hover:blur-sm group-focus-visible:blur-sm"
+        className="h-full w-full object-cover object-center transition-[filter] duration-300 ease-premium group-hover:blur-sm group-focus-visible:blur-sm"
       />
       <span className="absolute inset-0 flex items-center justify-center bg-ink-950/60 opacity-0 transition-opacity duration-300 ease-premium group-hover:opacity-100 group-focus-visible:opacity-100">
         <span className="block h-[45%] w-[45%] overflow-hidden rounded-full bg-white shadow-base">

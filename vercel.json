@@ -50,8 +50,28 @@
       "destination": "/portal/index.html"
     },
     {
+      "source": "/wie-zijn-wij",
+      "destination": "/wie-zijn-wij.html"
+    },
+    {
+      "source": "/voor-wie",
+      "destination": "/voor-wie.html"
+    },
+    {
+      "source": "/voor-particulieren",
+      "destination": "/voor-particulieren.html"
+    },
+    {
+      "source": "/voor-dealers",
+      "destination": "/voor-dealers.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
       "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "headers": [

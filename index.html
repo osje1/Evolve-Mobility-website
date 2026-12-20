@@ -4,11 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Evolve Mobility | EV-gebruikerstraining voor dealers en particulieren</title>
-    <meta
-      name="description"
-      content="Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen. Eén centraal aanspreekpunt, door heel Nederland."
-    />
+    <!-- Search engine data of the home page. scripts/prerender.mjs replaces these per page at build time
+         (titles and descriptions come from src/seo/pages.js); keep each tag on one line. -->
+    <title>Training elektrisch rijden en EV-gebruikerstraining | Evolve Mobility</title>
+    <meta name="description" content="Gebruikerstraining elektrische auto: persoonlijke uitleg over laden, actieradius en rijhulpsystemen. Landelijk netwerk van eigen trainers, samen met dealers." />
     <link rel="canonical" href="https://www.evolvemobility.nl/" />
 
     <!-- Open Graph / Facebook, LinkedIn, WhatsApp -->
@@ -16,39 +15,67 @@
     <meta property="og:site_name" content="Evolve Mobility" />
     <meta property="og:locale" content="nl_NL" />
     <meta property="og:url" content="https://www.evolvemobility.nl/" />
-    <meta property="og:title" content="Evolve Mobility | EV-gebruikerstraining voor dealers en particulieren" />
-    <meta
-      property="og:description"
-      content="Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen. Eén centraal aanspreekpunt, door heel Nederland."
-    />
+    <meta property="og:title" content="Training elektrisch rijden en EV-gebruikerstraining | Evolve Mobility" />
+    <meta property="og:description" content="Gebruikerstraining elektrische auto: persoonlijke uitleg over laden, actieradius en rijhulpsystemen. Landelijk netwerk van eigen trainers, samen met dealers." />
     <meta property="og:image" content="https://www.evolvemobility.nl/videos/problem-section-poster.jpg" />
 
-    <!-- Twitter Card (zelfde gegevens als Open Graph hierboven) -->
+    <!-- Twitter Card (same data as Open Graph above) -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Evolve Mobility | EV-gebruikerstraining voor dealers en particulieren" />
-    <meta
-      name="twitter:description"
-      content="Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen. Eén centraal aanspreekpunt, door heel Nederland."
-    />
+    <meta name="twitter:title" content="Training elektrisch rijden en EV-gebruikerstraining | Evolve Mobility" />
+    <meta name="twitter:description" content="Gebruikerstraining elektrische auto: persoonlijke uitleg over laden, actieradius en rijhulpsystemen. Landelijk netwerk van eigen trainers, samen met dealers." />
     <meta name="twitter:image" content="https://www.evolvemobility.nl/videos/problem-section-poster.jpg" />
 
-    <!-- LocalBusiness structured data. The address is not settled yet and is therefore left out
-         on purpose; add it here (address) once it is known. -->
+    <!-- Structured data: the business and its service. The address is not settled yet and is therefore
+         left out on purpose; add it here (address) once it is known. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "LocalBusiness",
-        "@id": "https://www.evolvemobility.nl/#organization",
-        "name": "Evolve Mobility",
-        "url": "https://www.evolvemobility.nl/",
-        "image": "https://www.evolvemobility.nl/favicon.png",
-        "email": "info@evolvemobility.nl",
-        "telephone": "+31684022092",
-        "description": "Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen.",
-        "areaServed": {
-          "@type": "Country",
-          "name": "Nederland"
-        }
+        "@graph": [
+          {
+            "@type": "ProfessionalService",
+            "@id": "https://www.evolvemobility.nl/#organization",
+            "name": "Evolve Mobility",
+            "url": "https://www.evolvemobility.nl/",
+            "image": "https://www.evolvemobility.nl/favicon.png",
+            "logo": "https://www.evolvemobility.nl/favicon.png",
+            "email": "info@evolvemobility.nl",
+            "telephone": "+31684022092",
+            "description": "Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen.",
+            "areaServed": { "@type": "Country", "name": "Nederland" },
+            "knowsAbout": ["Elektrisch rijden", "Gebruikerstraining elektrische auto", "Laden van een elektrische auto", "Actieradius", "Rijhulpsystemen"],
+            "makesOffer": [
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Gebruikerstraining elektrische auto",
+                  "serviceType": "Training elektrisch rijden",
+                  "description": "Persoonlijke gebruikerstraining van circa 75 minuten over de elektrische auto: instellingen, veiligheidssystemen, laden, actieradius en efficiënt rijden. In samenwerking met dealers.",
+                  "areaServed": { "@type": "Country", "name": "Nederland" },
+                  "provider": { "@id": "https://www.evolvemobility.nl/#organization" }
+                }
+              },
+              {
+                "@type": "Offer",
+                "itemOffered": {
+                  "@type": "Service",
+                  "name": "Dealerintroducties",
+                  "serviceType": "Dealerondersteuning bij elektrische auto's",
+                  "areaServed": { "@type": "Country", "name": "Nederland" },
+                  "provider": { "@id": "https://www.evolvemobility.nl/#organization" }
+                }
+              }
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.evolvemobility.nl/#website",
+            "url": "https://www.evolvemobility.nl/",
+            "name": "Evolve Mobility",
+            "inLanguage": "nl-NL",
+            "publisher": { "@id": "https://www.evolvemobility.nl/#organization" }
+          }
+        ]
       }
     </script>
   </head>

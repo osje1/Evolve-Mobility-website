@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion'
 
 function TiltCard({ children, className = '' }) {
@@ -9,6 +9,16 @@ function TiltCard({ children, className = '' }) {
   const y = useMotionValue(0)
   const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [6, -6]), { stiffness: 300, damping: 30 })
   const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-6, 6]), { stiffness: 300, damping: 30 })
+
+  // The prerendered HTML is made without knowing the visitor's motion setting, so it carries the tilt
+  // perspective. React keeps that attribute when it takes over the page; for visitors who prefer reduced
+  // motion it is removed here, so the card is exactly as without prerendering.
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!prefersReducedMotion || !element) return
+    element.style.removeProperty('transform')
+    if (!element.getAttribute('style')) element.removeAttribute('style')
+  }, [prefersReducedMotion])
 
   function handleMouseMove(event) {
     if (prefersReducedMotion || !ref.current) return

@@ -1,7 +1,5 @@
 import { useEffect } from 'react'
-
-const SITE_URL = 'https://www.evolvemobility.nl'
-const DEFAULT_IMAGE = `${SITE_URL}/videos/problem-section-poster.jpg`
+import { DEFAULT_IMAGE, SEO_PAGES, canonicalUrl as canonicalOf } from '../seo/pages.js'
 
 function setMetaByName(name, content) {
   let tag = document.querySelector(`meta[name="${name}"]`)
@@ -33,10 +31,12 @@ function setCanonical(href) {
   tag.setAttribute('href', href)
 }
 
-// path: het pad vanaf de root zoals in App.jsx, bijv. "/voor-dealers" (home = "/").
-function PageMeta({ title, description, path = '/' }) {
+// path: the path from the root as in App.jsx, for example "/voor-dealers" (home is "/"). Title and
+// description live in src/seo/pages.js; the build already puts the same data in the HTML of every page.
+function PageMeta({ path = '/' }) {
+  const { title, description } = SEO_PAGES[path]
   useEffect(() => {
-    const canonicalUrl = path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`
+    const canonicalUrl = canonicalOf(path)
 
     document.title = title
     setMetaByName('description', description)

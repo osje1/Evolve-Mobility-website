@@ -80,11 +80,7 @@ function VoorDealers() {
 
   return (
     <>
-      <PageMeta
-        title="EV-gebruikerstraining voor dealers | Evolve Mobility"
-        description="Complete dienstverlening rondom EV-gebruikerstraining voor dealers en dealergroepen: planning, trainer, uitvoering en kwaliteitsbewaking, landelijk uitgevoerd."
-        path="/voor-dealers"
-      />
+      <PageMeta path="/voor-dealers" />
 
       <Hero
         tone="light"

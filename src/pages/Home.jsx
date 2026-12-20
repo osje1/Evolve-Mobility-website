@@ -57,11 +57,7 @@ function Home() {
 
   return (
     <>
-      <PageMeta
-        title="Evolve Mobility | EV-gebruikerstraining voor dealers en particulieren"
-        description="Landelijk netwerk van eigen trainers voor EV-gebruikerstraining, dealerintroducties en mobiliteitsevenementen. Eén centraal aanspreekpunt, door heel Nederland."
-        path="/"
-      />
+      <PageMeta path="/" />
 
       <Hero
         tone="light"

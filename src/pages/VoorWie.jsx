@@ -34,11 +34,7 @@ const doelgroepen = [
 function VoorWie() {
   return (
     <>
-      <PageMeta
-        title="Voor wie | EV-gebruikerstraining voor elke doelgroep | Evolve Mobility"
-        description="EV-gebruikerstraining en ondersteuning op maat: voor dealers en dealergroepen, particuliere EV-rijders, en automotive-importeurs met mobiliteitsevenementen."
-        path="/voor-wie"
-      />
+      <PageMeta path="/voor-wie" />
 
       <Hero
         tone="light"

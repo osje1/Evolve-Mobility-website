@@ -43,11 +43,7 @@ function WieZijnWij() {
 
   return (
     <>
-      <PageMeta
-        title="Wie zijn wij | Evolve Mobility"
-        description="Het team achter Evolve Mobility: een landelijk netwerk van gespecialiseerde EV-trainers en automotive professionals voor EV-gebruikerstraining, met één centraal aanspreekpunt."
-        path="/wie-zijn-wij"
-      />
+      <PageMeta path="/wie-zijn-wij" />
 
       <Hero
         tone="light"

@@ -69,11 +69,7 @@ function VoorParticulieren() {
 
   return (
     <>
-      <PageMeta
-        title="EV-gebruikerstraining voor particulieren | Evolve Mobility"
-        description="Training voor nieuwe EV-rijders: in een persoonlijke gebruikerstraining van circa 75 minuten leer je wat je elektrische auto kan en hoe je hem optimaal gebruikt."
-        path="/voor-particulieren"
-      />
+      <PageMeta path="/voor-particulieren" />
 
       <Hero
         tone="light"

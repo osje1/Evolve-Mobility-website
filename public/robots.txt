@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /beheer
+Disallow: /dashboard
+Disallow: /portal
+Disallow: /datuminplannen/
+Disallow: /afmelden/
+Disallow: /api/
 
 Sitemap: https://www.evolvemobility.nl/sitemap.xml

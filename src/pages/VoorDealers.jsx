@@ -123,7 +123,7 @@ function VoorDealers() {
               description="Tijdens een aflevering moet een verkoper de auto uitleggen, instellingen doornemen, laadmogelijkheden toelichten, infotainment laten zien, veiligheidssystemen bespreken, vragen beantwoorden én de administratie afronden, allemaal binnen dezelfde afspraak."
             >
               <Reveal delay={0.2}>
-                <p className="mt-8 rounded-2xl border border-white/60 bg-white/50 p-6 text-lg font-medium leading-relaxed text-ink-950 shadow-raised backdrop-blur-xl backdrop-saturate-150">
+                <p className="mt-5 text-lg leading-relaxed text-ink-600">
                   De aflevering is voor de klant een bijzonder moment, maar er komt veel op meneer/mevrouw
                   af. De echte vragen komen dan ook vaak pas later, als de klant zelf rijdt. Wij nemen dan
                   echt de tijd voor de klant, terug bij u in de showroom.

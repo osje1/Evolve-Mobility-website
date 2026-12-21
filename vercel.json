@@ -9,6 +9,7 @@
       "schedule": "0 16 * * *"
     }
   ],
+  "regions": ["fra1"],
   "functions": {
     "api/router.js": {
       "maxDuration": 60

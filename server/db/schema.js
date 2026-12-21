@@ -165,6 +165,10 @@ export const bookings = pgTable(
     index('boekingen_status_idx').on(t.status),
     index('boekingen_datum_idx').on(t.date),
     index('boekingen_dealer_idx').on(t.dealerId),
+    // For the mailing status (is a customer on the list booked?) and the day and presence views.
+    index('boekingen_dealer_kenteken_idx').on(t.dealerId, t.licensePlate),
+    index('boekingen_dealer_email_idx').on(t.dealerId, sql`lower(${t.email})`),
+    index('boekingen_datum_vestiging_idx').on(t.date, t.locationId),
   ],
 )
 
@@ -283,6 +287,9 @@ export const mailingCustomers = pgTable(
     // handmatig, afgemeld, klacht, onbruikbaar. Null while the series may continue.
     stopReason: text('gestopt_reden'),
     stoppedAt: timestamp('gestopt_op', { withTimezone: true }),
+    // Who stopped the invitations: beheer (Stop uitnodigingen), klant (unsubscribe link or spam
+    // complaint) or systeem (unusable address). Null while not stopped.
+    stoppedBy: text('gestopt_door'),
     // Set when removed from the list: shown under "Recent verwijderd" and removed for good after 30 days.
     deletedAt: timestamp('verwijderd_op', { withTimezone: true }),
     createdAt: createdAt(),
@@ -293,6 +300,8 @@ export const mailingCustomers = pgTable(
     index('mailing_klanten_email_hash_idx').on(t.emailHash),
     index('mailing_klanten_lijst_idx').on(t.list),
     index('mailing_klanten_volgende_idx').on(t.nextSendAt).where(sql`${t.nextStep} is not null`),
+    index('mailing_klanten_verwijderd_idx').on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
+    index('mailing_klanten_dealer_email_idx').on(t.dealerId, t.email),
     check('mailing_klanten_stap_geldig', sql`${t.nextStep} is null or ${t.nextStep} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`),
     check(
       'mailing_klanten_laatste_stap_geldig',
@@ -302,6 +311,7 @@ export const mailingCustomers = pgTable(
       'mailing_klanten_reden_geldig',
       sql`${t.stopReason} is null or ${t.stopReason} in ('handmatig', 'afgemeld', 'klacht', 'onbruikbaar')`,
     ),
+    check('mailing_klanten_door_geldig', sql`${t.stoppedBy} is null or ${t.stoppedBy} in ('beheer', 'klant', 'systeem')`),
   ],
 )
 
@@ -361,6 +371,7 @@ export const mailingSends = pgTable(
       .where(sql`${t.status} in ('bezig', 'verzonden', 'onbekend')`),
     index('mailing_verzendingen_klant_idx').on(t.customerId),
     index('mailing_verzendingen_dag_idx').on(t.day),
+    index('mailing_verzendingen_geclaimd_idx').on(t.claimedAt),
     index('mailing_verzendingen_resend_idx').on(t.resendId),
     check('mailing_verzendingen_status_geldig', sql`${t.status} in ('bezig', 'verzonden', 'mislukt', 'onbekend')`),
     check('mailing_verzendingen_stap_geldig', sql`${t.step} in ('uitnodiging', 'herinnering_1', 'herinnering_2')`),
@@ -393,6 +404,49 @@ export const mailingUnsubscribes = pgTable('mailing_afmeldingen', {
   source: text('bron').notNull(),
   createdAt: createdAt(),
 })
+
+// Every mail to a customer, exactly as it was sent ("Verzonden" in the dashboard): mailing invitations
+// and reminders and the booking mails (confirmation, rejection, cancellation). Kept for one month, then
+// removed by the daily cron and whenever Verzonden is opened. Removed together with the mailing customer
+// or the booking it belongs to.
+export const sentMails = pgTable(
+  'verzonden_mails',
+  {
+    id: serial('id').primaryKey(),
+    // uitnodiging, herinnering_1, herinnering_2, bevestiging_klant, afwijzing, annulering
+    kind: text('soort').notNull(),
+    // verzonden, mislukt, onbekend (no answer from the mail service; may have been delivered)
+    status: text('status').notNull(),
+    recipientEmail: text('ontvanger_email').notNull(),
+    recipientName: text('ontvanger_naam'),
+    sender: text('afzender').notNull(),
+    replyTo: text('antwoord_naar'),
+    subject: text('onderwerp').notNull(),
+    html: text('html').notNull(),
+    text: text('tekst').notNull(),
+    attachments: jsonb('bijlagen'),
+    sentAt: timestamp('verstuurd_op', { withTimezone: true }).notNull(),
+    // True outside production: the mail went to the admin address with [TEST] instead of the customer.
+    redirected: boolean('omgeleid').notNull().default(false),
+    // True for mailing mails from before this table existed, rebuilt from the stored text of the send log.
+    rebuilt: boolean('herbouwd').notNull().default(false),
+    error: text('fout'),
+    customerId: integer('mailing_klant_id').references(() => mailingCustomers.id, { onDelete: 'cascade' }),
+    bookingId: integer('boeking_id').references(() => bookings.id, { onDelete: 'cascade' }),
+    sendId: integer('mailing_verzending_id').references(() => mailingSends.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('verzonden_mails_verstuurd_idx').on(t.sentAt),
+    index('verzonden_mails_klant_idx').on(t.customerId),
+    index('verzonden_mails_boeking_idx').on(t.bookingId),
+    uniqueIndex('verzonden_mails_verzending_uniek').on(t.sendId),
+    check('verzonden_mails_status_geldig', sql`${t.status} in ('verzonden', 'mislukt', 'onbekend')`),
+    check(
+      'verzonden_mails_soort_geldig',
+      sql`${t.kind} in ('uitnodiging', 'herinnering_1', 'herinnering_2', 'bevestiging_klant', 'afwijzing', 'annulering')`,
+    ),
+  ],
+)
 
 // Portal for contractors (opdrachtnemers): trainers that give trainings for Evolve Mobility.
 
@@ -573,7 +627,7 @@ export const presenceDays = pgTable(
     // Last time this day was part of a downloaded presence PDF (Opruimen warns when it never was).
     pdfDownloadedAt: timestamp('pdf_gedownload_op', { withTimezone: true }),
   },
-  (t) => [primaryKey({ columns: [t.date, t.locationId] })],
+  (t) => [primaryKey({ columns: [t.date, t.locationId] }), index('presentie_dagen_afgerond_idx').on(t.finalizedAt).where(sql`${t.finalizedAt} is not null`)],
 )
 
 // Presence of one booking: present (with signature) or not present.

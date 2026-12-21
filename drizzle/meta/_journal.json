@@ -57,6 +57,13 @@
       "when": 1797194693854,
       "tag": "0007_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797871547168,
+      "tag": "0008_mailing_verzonden",
+      "breakpoints": true
     }
   ]
 }

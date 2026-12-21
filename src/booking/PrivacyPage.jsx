@@ -3,6 +3,10 @@ import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
 import { CONTACT_EMAIL, DEFAULT_CLEANUP_MONTHS } from '../../shared/config.js'
 
 // Placeholder text. Oscar replaces this with the final privacy statement before going live.
+// Concept sentence about keeping sent mails for one month (Verzonden in the dashboard). Oscar wants it in the
+// concept text but not live yet: it only shows on the local development server until he approves it.
+const SHOW_DRAFT_RETENTION = import.meta.env.DEV
+
 function PrivacyPage() {
   usePrivatePageMeta('Privacyverklaring | Evolve Mobility')
   return (
@@ -53,6 +57,12 @@ function PrivacyPage() {
               bewaren wij alleen een onherleidbare code van uw e-mailadres, zodat u geen mail meer van ons ontvangt. Gegevens van klanten die geen afspraak maken,
               verwijderen wij uiterlijk {DEFAULT_CLEANUP_MONTHS} maanden na de laatste mail.
             </p>
+            {SHOW_DRAFT_RETENTION && (
+              <p className="mt-2" data-testid="concept-bewaren-mails">
+                Een kopie van elke mail die wij u sturen (de uitnodiging, de herinneringen en de mails over uw afspraak) bewaren wij één maand, zodat wij bij vragen
+                kunnen nagaan wat u van ons heeft ontvangen. Daarna wordt de kopie automatisch verwijderd.
+              </p>
+            )}
           </section>
           <section>
             <h2 className="text-xl font-semibold">Hoe lang wij uw gegevens bewaren</h2>

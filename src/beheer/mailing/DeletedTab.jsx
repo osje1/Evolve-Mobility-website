@@ -58,7 +58,7 @@ function DeletedTab({ onChange }) {
   return (
     <div>
       <p className="mb-4">
-        <Link to="/beheer/mailing" className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+        <Link to="/beheer/mailing/klanten" className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
           Terug naar klanten
         </Link>
       </p>

@@ -14,7 +14,7 @@ export async function truncateAll(db) {
     mailing_verzendingen, mailing_klanten, mailing_templates, mailing_instellingen, mailing_afmeldingen,
     planning_meldingen, presentie_sleutels, presentie, presentie_dagen, projectnummer_tellers, planningen,
     opdrachtnemer_beschikbaarheid, opdrachtnemer_tokens, opdrachtnemer_sessies, opdrachtnemer_uitnodigingen,
-    push_abonnementen, opdrachtnemers restart identity cascade`)
+    push_abonnementen, opdrachtnemers, verzonden_mails restart identity cascade`)
   // The letter sequence is not part of a table; start it again so every test sees A, B, C.
   await db.execute(sql`alter sequence opdrachtnemer_volgnummer_seq restart with 1`)
 }

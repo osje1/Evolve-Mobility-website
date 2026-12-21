@@ -18,3 +18,4 @@ export async function adminApi(path, options) {
 export function errorMessage(error, fallback = 'Er ging iets mis. Probeer het opnieuw.') {
   return error instanceof ApiError ? (error.data?.message ?? fallback) : fallback
 }
+

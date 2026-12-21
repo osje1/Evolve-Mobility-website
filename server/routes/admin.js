@@ -117,9 +117,9 @@ export const adminRoutes = [
     await enrichBookingVehicle(db, bookingId)
     return json(200, await getBooking(db, bookingId))
   }),
-  route('POST', /^\/api\/beheer\/boekingen\/(\d+)\/mail-opnieuw$/, async ({ db, request, params: [id] }) => {
+  route('POST', /^\/api\/beheer\/boekingen\/(\d+)\/mail-opnieuw$/, async ({ db, request, params: [id], ctx }) => {
     const input = await parse(mailTypeSchema, request)
-    return json(200, await resendMail(db, toId(id), input.type))
+    return json(200, await resendMail(db, toId(id), input.type, { now: ctx.now() }))
   }),
 
   // Export en dagplanning

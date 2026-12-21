@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { buttonClasses } from '../../ui/ActionButton.jsx'
+import ActionButton, { buttonClasses } from '../../ui/ActionButton.jsx'
 import { LoadState, inputClass, useAdminData } from '../ui.jsx'
+import { adminApi } from '../adminApi.js'
 import { when } from './format.js'
 
 const STATUS = {
@@ -11,10 +12,29 @@ const STATUS = {
   onbekend: { label: 'Onbekend', style: 'border-ink-200 bg-ink-100 text-ink-700' },
 }
 
-// Every mailing mail, newest first, with a filter on status and a CSV export.
+const PAGE_SIZE = 50
+
+// Every mailing mail, newest first, with a filter on status and a CSV export. Loads 50 at a time.
 function LogTab() {
   const [status, setStatus] = useState('')
-  const log = useAdminData(`/mailing/log${status ? `?status=${status}` : ''}`)
+  const [pages, setPages] = useState([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const log = useAdminData(`/mailing/log?offset=0${status ? `&status=${status}` : ''}`)
+  useEffect(() => setPages([]), [status, log.data])
+
+  async function loadMore() {
+    setLoadingMore(true)
+    try {
+      const offset = PAGE_SIZE * (pages.length + 1)
+      const next = await adminApi(`/mailing/log?offset=${offset}${status ? `&status=${status}` : ''}`)
+      setPages((current) => [...current, next])
+    } catch {
+      // The button stays, so loading can be tried again.
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+  const last = pages.at(-1) ?? log.data
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -38,8 +58,9 @@ function LogTab() {
           data.sends.length === 0 ? (
             <p className="text-ink-700">Nog geen mails verstuurd.</p>
           ) : (
+            <>
             <ul className="grid gap-2" aria-label="Verzendlog">
-              {data.sends.map((send) => (
+              {[...data.sends, ...pages.flatMap((page) => page.sends)].map((send) => (
                 <li key={send.id}>
                   <Link
                     to={`/beheer/mailing/klanten/${send.customerId}`}
@@ -63,6 +84,14 @@ function LogTab() {
                 </li>
               ))}
             </ul>
+            {last?.hasMore && (
+              <div className="flex justify-center">
+                <ActionButton size="sm" variant="secondary" onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? 'Bezig met laden...' : 'Meer laden'}
+                </ActionButton>
+              </div>
+            )}
+            </>
           )
         }
       </LoadState>

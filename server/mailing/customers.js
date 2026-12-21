@@ -24,11 +24,27 @@ const SORTS = {
 }
 
 export const LIST_LIMIT = 2000
+export const PAGE_SIZE = 50
 
-// filters: { dealer, merk, status, lijst, zoek, sort, ids }
+// Stop reasons that mean "uitnodigingen gestopt": by the admin, or by the customer (unsubscribe link or
+// spam complaint). An unusable address has its own status.
+export const STOPPED_REASONS = ['handmatig', 'afgemeld', 'klacht']
+const SELF_UNSUBSCRIBED = ['afgemeld', 'klacht']
+
+// filters: { dealer, merk, status, lijst, zoek, uitnodigingen, sort, ids }. offset and limit page the list.
 export function readCustomerFilters(url) {
   const get = (name) => url.searchParams.get(name) ?? ''
-  return { dealer: get('dealer'), merk: get('merk'), status: get('status'), lijst: get('lijst'), zoek: get('zoek'), sort: get('sort') }
+  return {
+    dealer: get('dealer'),
+    merk: get('merk'),
+    status: get('status'),
+    lijst: get('lijst'),
+    zoek: get('zoek'),
+    uitnodigingen: get('uitnodigingen'),
+    sort: get('sort'),
+    offset: get('offset'),
+    limit: get('limit'),
+  }
 }
 
 // Customers under "Recent verwijderd" are kept for 30 days, then removed for good.
@@ -42,6 +58,8 @@ function whereClause(filters) {
   const brandId = Number(filters.merk)
   if (Number.isInteger(brandId) && brandId > 0) parts.push(sql`k.merk_id = ${brandId}`)
   if (filters.lijst) parts.push(sql`k.lijst = ${String(filters.lijst)}`)
+  if (filters.uitnodigingen === 'gestopt') parts.push(sql`k.gestopt_reden in ('handmatig', 'afgemeld', 'klacht')`)
+  if (filters.uitnodigingen === 'actief') parts.push(sql`k.gestopt_reden is null`)
   if (Array.isArray(filters.ids)) parts.push(sql`k.id = any(${sql.param(filters.ids)}::int[])`)
   const search = String(filters.zoek ?? '').trim()
   if (search) {
@@ -54,18 +72,20 @@ function whereClause(filters) {
   return sql.join(parts, sql` and `)
 }
 
-async function queryCustomers(db, filters, { limit = LIST_LIMIT } = {}) {
+// offset/total: with { count: true } every row carries the total number of matches (one query, no second
+// round trip for the count).
+async function queryCustomers(db, filters, { limit = LIST_LIMIT, offset = 0, count = false } = {}) {
   const sort = SORTS[filters.sort] ?? SORTS.naam
   const statusFilter = filters.status && MAILING_STATUS_LABELS[filters.status] ? sql`where status = ${filters.status}` : sql``
   const { rows } = await db.execute(sql`
-    select * from (
+    select *${count ? sql`, count(*) over ()::int as totaal` : sql``} from (
       select k.*, b.naam as merk_naam, d.naam as dealer_naam, ${statusSql('k')} as status, ${bookedBySql('k')} as ingepland_op
       from mailing_klanten k join merken b on b.id = k.merk_id join dealers d on d.id = k.dealer_id
       where ${whereClause(filters)}
     ) k ${statusFilter}
     order by ${sort}
-    limit ${limit + 1}`)
-  return { rows: rows.slice(0, limit), truncated: rows.length > limit }
+    limit ${limit + 1} offset ${offset}`)
+  return { rows: rows.slice(0, limit), truncated: rows.length > limit, total: count ? (rows[0]?.totaal ?? null) : null }
 }
 
 export function toCustomer(row) {
@@ -102,6 +122,9 @@ export function toCustomer(row) {
     lastStep: row.laatste_stap,
     lastSentAt: row.laatste_verzending_op,
     stopReason: row.gestopt_reden,
+    stoppedAt: row.gestopt_op ?? null,
+    stoppedBy: row.gestopt_door ?? null,
+    invitationsStopped: STOPPED_REASONS.includes(row.gestopt_reden),
     createdAt: row.aangemaakt_op,
     deletedAt: row.verwijderd_op ?? null,
   }
@@ -112,9 +135,29 @@ export async function listNames(db) {
   return rows.map((row) => ({ name: row.lijst, count: row.aantal }))
 }
 
+// Without a limit the first LIST_LIMIT customers (as before). The dashboard asks for PAGE_SIZE at a time
+// with an offset, and gets the total of the filter, so "select all in this filter" still covers everything.
 export async function listCustomers(db, filters) {
-  const { rows, truncated } = await queryCustomers(db, filters)
-  return { customers: rows.map(toCustomer), truncated, lists: await listNames(db) }
+  const paged = filters.limit !== undefined && filters.limit !== ''
+  const limit = paged ? Math.max(1, Math.min(LIST_LIMIT, Number.parseInt(filters.limit, 10) || PAGE_SIZE)) : LIST_LIMIT
+  const offset = Math.max(0, Math.min(1000000, Number.parseInt(filters.offset ?? '0', 10) || 0))
+  const [result, lists] = await Promise.all([queryCustomers(db, filters, { limit, offset, count: true }), offset === 0 ? listNames(db) : null])
+  let total = result.total
+  if (total === null) total = offset > 0 ? await countCustomers(db, filters) : 0
+  return {
+    customers: result.rows.map(toCustomer),
+    truncated: !paged && result.truncated,
+    total,
+    offset,
+    hasMore: offset + result.rows.length < total,
+    ...(lists ? { lists } : {}),
+  }
+}
+
+async function countCustomers(db, filters) {
+  const statusFilter = filters.status && MAILING_STATUS_LABELS[filters.status] ? sql`where status = ${filters.status}` : sql``
+  const { rows } = await db.execute(sql`select count(*)::int as totaal from (select ${statusSql('k')} as status from mailing_klanten k where ${whereClause(filters)}) k ${statusFilter}`)
+  return rows[0].totaal
 }
 
 export async function customerIdsForFilters(db, filters) {
@@ -133,6 +176,7 @@ export async function statusCounts(db) {
 export async function getCustomer(db, id) {
   const { rows } = await queryCustomers(db, { ids: [id], anyState: true }, { limit: 1 })
   if (!rows[0]) return null
+  const unsubscribedAddress = await isUnsubscribed(db, rows[0].email_hash)
   const sends = await db
     .select({
       id: mailingSends.id,
@@ -154,6 +198,7 @@ export async function getCustomer(db, id) {
     order by bo.datum desc`)
   return {
     ...toCustomer(rows[0]),
+    unsubscribedAddress,
     sends: sends.map((send) => ({ ...send, stepLabel: MAILING_STEP_LABELS[send.step] })),
     bookings: bookings.rows.map((row) => ({ id: row.id, date: row.datum, startTime: String(row.starttijd).slice(0, 5), status: row.status, samePlate: row.zelfde_kenteken })),
   }
@@ -400,44 +445,109 @@ export async function deleteList(db, list) {
   return { count: rows.length }
 }
 
-export async function stopCustomer(db, id, now) {
-  const rows = await db
-    .update(mailingCustomers)
-    .set({ stopReason: 'handmatig', stoppedAt: now, nextStep: null, nextSendAt: null, updatedAt: now })
-    .where(and(eq(mailingCustomers.id, id), sql`(${mailingCustomers.stopReason} is null or ${mailingCustomers.stopReason} = 'onbruikbaar')`))
-    .returning({ id: mailingCustomers.id })
-  if (rows.length === 0) {
-    const [exists] = await db.select({ reason: mailingCustomers.stopReason }).from(mailingCustomers).where(eq(mailingCustomers.id, id))
-    if (!exists) return null
-    if (['afgemeld', 'klacht'].includes(exists.reason)) throw new MailingError(409, 'afgemeld', 'Deze klant heeft zich afgemeld.')
+// Rows of a selection ({ ids } or { filters }) with only what stopping and resuming need.
+async function selectionRows(db, selection) {
+  if (Array.isArray(selection.ids)) {
+    if (selection.ids.length === 0) return []
+    return db.select().from(mailingCustomers).where(and(inArray(mailingCustomers.id, selection.ids), sql`${mailingCustomers.deletedAt} is null`))
   }
+  const ids = (await customerIdsForFilters(db, selection.filters ?? {})).map((row) => row.id)
+  if (ids.length === 0) return []
+  return db.select().from(mailingCustomers).where(inArray(mailingCustomers.id, ids))
+}
+
+// "Stop uitnodigingen": no invitation and no reminder any more, also not automatically. A mail that was
+// already claimed is withdrawn by the check right before sending. Booking mails are not affected.
+// Customers who unsubscribed themselves stay as they are. Returns { stopped, alreadyStopped, unsubscribed }.
+export async function stopCustomers(db, selection, now) {
+  const rows = await selectionRows(db, selection)
+  const ids = rows.filter((row) => row.stopReason === null || row.stopReason === 'onbruikbaar').map((row) => row.id)
+  const updated = ids.length
+    ? await db
+        .update(mailingCustomers)
+        .set({ stopReason: 'handmatig', stoppedBy: 'beheer', stoppedAt: now, nextStep: null, nextSendAt: null, updatedAt: now })
+        .where(and(inArray(mailingCustomers.id, ids), sql`(${mailingCustomers.stopReason} is null or ${mailingCustomers.stopReason} = 'onbruikbaar')`))
+        .returning({ id: mailingCustomers.id })
+    : []
+  return {
+    stopped: updated.length,
+    alreadyStopped: rows.filter((row) => row.stopReason === 'handmatig').length,
+    unsubscribed: rows.filter((row) => SELF_UNSUBSCRIBED.includes(row.stopReason)).length,
+  }
+}
+
+export async function stopCustomer(db, id, now) {
+  const [current] = await db.select({ reason: mailingCustomers.stopReason }).from(mailingCustomers).where(eq(mailingCustomers.id, id))
+  if (!current) return null
+  if (SELF_UNSUBSCRIBED.includes(current.reason)) throw new MailingError(409, 'afgemeld', 'Deze klant heeft zich afgemeld.')
+  await stopCustomers(db, { ids: [id] }, now)
   return getCustomer(db, id)
 }
 
-// Resume after a manual stop or an unusable address. Not after an unsubscribe.
-export async function resumeCustomer(db, id, now) {
+async function unsubscribedHashes(db, hashes) {
+  if (hashes.length === 0) return new Set()
+  const rows = await db.select({ hash: mailingUnsubscribes.emailHash }).from(mailingUnsubscribes).where(inArray(mailingUnsubscribes.emailHash, [...new Set(hashes)]))
+  return new Set(rows.map((row) => row.hash))
+}
+
+// What "Hervat uitnodigingen" would do for a selection: { total, resumable, selfUnsubscribed, notStopped }.
+// selfUnsubscribed: stopped by the customer (unsubscribe link or spam complaint); they are only resumed
+// after an explicit confirmation that the customer asked for it.
+export async function resumePreview(db, selection) {
+  const rows = await selectionRows(db, selection)
+  const unsubscribed = await unsubscribedHashes(db, rows.map((row) => row.emailHash))
+  const self = (row) => SELF_UNSUBSCRIBED.includes(row.stopReason) || unsubscribed.has(row.emailHash)
+  return {
+    total: rows.length,
+    resumable: rows.filter((row) => row.stopReason && !self(row)).length,
+    selfUnsubscribed: rows.filter((row) => self(row)).length,
+    notStopped: rows.filter((row) => !row.stopReason && !self(row)).length,
+  }
+}
+
+// "Hervat uitnodigingen". The series continues from the moment of resuming: the next step that was not sent
+// yet is planned at now plus its number of days, so missed reminders are never sent at once and never more
+// than one mail at a time. A customer who was never invited goes back to Nieuw. With confirmSelfUnsubscribed
+// a customer who unsubscribed is resumed too and the address is taken off the unsubscribe list (the
+// customer asked to receive the invitations again); without it they are skipped.
+// Returns { resumed, skippedSelfUnsubscribed, notStopped }.
+export async function resumeCustomers(db, selection, { confirmSelfUnsubscribed = false } = {}, now) {
+  const rows = await selectionRows(db, selection)
+  const unsubscribed = await unsubscribedHashes(db, rows.map((row) => row.emailHash))
+  const settings = await loadSettings(db)
+  const result = { resumed: 0, skippedSelfUnsubscribed: 0, notStopped: 0 }
+  for (const row of rows) {
+    const self = SELF_UNSUBSCRIBED.includes(row.stopReason) || unsubscribed.has(row.emailHash)
+    if (!row.stopReason && !self) {
+      result.notStopped++
+      continue
+    }
+    if (self && !confirmSelfUnsubscribed) {
+      result.skippedSelfUnsubscribed++
+      continue
+    }
+    const next = row.lastStep ? nextStepAfter(row.lastStep, settings) : null
+    await db.transaction(async (tx) => {
+      if (self) await tx.delete(mailingUnsubscribes).where(eq(mailingUnsubscribes.emailHash, row.emailHash))
+      await tx
+        .update(mailingCustomers)
+        .set({ stopReason: null, stoppedBy: null, stoppedAt: null, nextStep: next, nextSendAt: next ? planSendAt(now, next, settings) : null, updatedAt: now })
+        .where(eq(mailingCustomers.id, row.id))
+    })
+    result.resumed++
+  }
+  return result
+}
+
+// One customer (customer page). A customer who unsubscribed needs { confirmSelfUnsubscribed: true }.
+export async function resumeCustomer(db, id, now, { confirmSelfUnsubscribed = false } = {}) {
   const [current] = await db.select().from(mailingCustomers).where(eq(mailingCustomers.id, id))
   if (!current) return null
-  if (['afgemeld', 'klacht'].includes(current.stopReason)) {
-    throw new MailingError(409, 'afgemeld', 'Deze klant heeft zich afgemeld. De reeks kan niet worden hervat.')
+  const self = SELF_UNSUBSCRIBED.includes(current.stopReason) || (await isUnsubscribed(db, current.emailHash))
+  if (self && !confirmSelfUnsubscribed) {
+    throw new MailingError(409, 'bevestiging_nodig', 'Deze klant heeft zich zelf afgemeld. Hervat alleen als de klant zelf heeft gevraagd weer uitnodigingen te ontvangen, en bevestig dat.')
   }
-  if (await isUnsubscribed(db, current.emailHash)) {
-    throw new MailingError(409, 'afgemeld', 'Dit e-mailadres heeft zich afgemeld. De reeks kan niet worden hervat.')
-  }
-  if (!current.stopReason) return getCustomer(db, id)
-  const settings = await loadSettings(db)
-  // Never invited: back to Nieuw, to be sent from the list. Otherwise the next step from the last mail.
-  const next = current.lastStep ? nextStepAfter(current.lastStep, settings) : null
-  await db
-    .update(mailingCustomers)
-    .set({
-      stopReason: null,
-      stoppedAt: null,
-      nextStep: next,
-      nextSendAt: next ? planSendAt(current.lastSentAt, next, settings) : null,
-      updatedAt: now,
-    })
-    .where(eq(mailingCustomers.id, id))
+  await resumeCustomers(db, { ids: [id] }, { confirmSelfUnsubscribed }, now)
   return getCustomer(db, id)
 }
 

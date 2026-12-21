@@ -1,6 +1,6 @@
 // Dashboard home page: a little of everything (bookings to check, the agenda, recent bookings, mailing).
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
-import { bookingMails, bookings, mailingSends } from '../../db/schema.js'
+import { bookings, mailingSends } from '../../db/schema.js'
 import { BOOKING_STATUS, HOLDING_STATUSES } from '../../../shared/config.js'
 import { addDays, todayInAmsterdam } from '../../../shared/time.js'
 import { baseQuery, failedMailBookingIds, toAdminBooking } from './bookings.js'
@@ -18,6 +18,17 @@ const RECENT_SENDS = 5
 async function count(db, table, where) {
   const [row] = await db.select({ count: sql`count(*)::int` }).from(table).where(where)
   return row.count
+}
+
+// The four booking figures of the home page in one query.
+async function bookingCounts(db, today, weekAgo) {
+  const { rows } = await db.execute(sql`select
+    (select count(*)::int from boekingen where status = ${BOOKING_STATUS.PENDING}) as te_controleren,
+    (select count(*)::int from boekingen where datum >= ${today} and status = ${BOOKING_STATUS.APPROVED}) as goedgekeurd,
+    (select count(*)::int from boekingen where aangemaakt_op >= ${weekAgo}) as vorige_week,
+    (select count(distinct bm.boeking_id)::int from boeking_mails bm join boekingen b on b.id = bm.boeking_id
+      where bm.status = 'mislukt' and b.datum >= ${today}) as mislukt`)
+  return rows[0]
 }
 
 function bookingSummary(row, failed) {
@@ -39,47 +50,51 @@ function bookingSummary(row, failed) {
 }
 
 async function bookingsPart(db, today, now) {
-  const nextRows = await baseQuery(db)
-    .where(and(gte(bookings.date, today), inArray(bookings.status, HOLDING_STATUSES)))
-    .orderBy(asc(bookings.date), asc(bookings.startTime), asc(bookings.id))
-    .limit(NEXT_BOOKINGS)
-  const recentRows = await baseQuery(db).orderBy(desc(bookings.createdAt), desc(bookings.id)).limit(RECENT_BOOKINGS)
-  const failed = await failedMailBookingIds(db, [...nextRows, ...recentRows].map((row) => row.booking.id))
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+  const [nextRows, recentRows, counts] = await Promise.all([
+    baseQuery(db)
+      .where(and(gte(bookings.date, today), inArray(bookings.status, HOLDING_STATUSES)))
+      .orderBy(asc(bookings.date), asc(bookings.startTime), asc(bookings.id))
+      .limit(NEXT_BOOKINGS),
+    baseQuery(db).orderBy(desc(bookings.createdAt), desc(bookings.id)).limit(RECENT_BOOKINGS),
+    bookingCounts(db, today, weekAgo),
+  ])
+  const failed = await failedMailBookingIds(db, [...nextRows, ...recentRows].map((row) => row.booking.id))
   return {
-    pendingReview: await count(db, bookings, eq(bookings.status, BOOKING_STATUS.PENDING)),
-    upcomingApproved: await count(db, bookings, and(gte(bookings.date, today), eq(bookings.status, BOOKING_STATUS.APPROVED))),
-    createdLastWeek: await count(db, bookings, gte(bookings.createdAt, weekAgo)),
-    failedMails: (
-      await db
-        .selectDistinct({ bookingId: bookingMails.bookingId })
-        .from(bookingMails)
-        .innerJoin(bookings, eq(bookings.id, bookingMails.bookingId))
-        .where(and(eq(bookingMails.status, 'mislukt'), gte(bookings.date, today)))
-    ).length,
+    pendingReview: counts.te_controleren,
+    upcomingApproved: counts.goedgekeurd,
+    createdLastWeek: counts.vorige_week,
+    failedMails: counts.mislukt,
     next: nextRows.map((row) => bookingSummary(row, failed)),
     recent: recentRows.map((row) => bookingSummary(row, failed)),
   }
 }
 
 async function mailingPart(db, today) {
-  const settings = await loadSettings(db)
-  // The last day on which mailing mails went out, and how many.
-  const [last] = await db
-    .select({ day: mailingSends.day, count: sql`count(*)::int`, lastAt: sql`max(${mailingSends.sentAt})` })
-    .from(mailingSends)
-    .where(eq(mailingSends.status, 'verzonden'))
-    .groupBy(mailingSends.day)
-    .orderBy(desc(mailingSends.day))
-    .limit(1)
+  const [settings, lastRows, usedToday, counts, failed, recent] = await Promise.all([
+    loadSettings(db),
+    // The last day on which mailing mails went out, and how many.
+    db
+      .select({ day: mailingSends.day, count: sql`count(*)::int`, lastAt: sql`max(${mailingSends.sentAt})` })
+      .from(mailingSends)
+      .where(eq(mailingSends.status, 'verzonden'))
+      .groupBy(mailingSends.day)
+      .orderBy(desc(mailingSends.day))
+      .limit(1),
+    sentToday(db, today),
+    statusCounts(db),
+    count(db, mailingSends, eq(mailingSends.status, 'mislukt')),
+    sendLog(db, { limit: RECENT_SENDS }),
+  ])
+  const [last] = lastRows
   return {
     paused: settings.paused,
     dailyLimit: settings.dailyLimit,
-    usedToday: await sentToday(db, today),
-    counts: await statusCounts(db),
+    usedToday,
+    counts,
     lastRun: last ? { day: last.day, sent: last.count, lastAt: last.lastAt } : null,
-    failed: await count(db, mailingSends, eq(mailingSends.status, 'mislukt')),
-    recent: (await sendLog(db, { limit: RECENT_SENDS })).map((send) => ({
+    failed,
+    recent: recent.map((send) => ({
       id: send.id,
       customerId: send.customerId,
       customerName: send.customerName,
@@ -94,11 +109,7 @@ async function mailingPart(db, today) {
 
 export async function homeOverview(db, now) {
   const today = todayInAmsterdam(now)
-  return {
-    today,
-    tomorrow: addDays(today, 1),
-    bookings: await bookingsPart(db, today, now),
-    days: await upcomingDays(db, today, UPCOMING_DAYS),
-    mailing: await mailingPart(db, today),
-  }
+  // The three parts are independent: fetched side by side.
+  const [bookingsData, days, mailing] = await Promise.all([bookingsPart(db, today, now), upcomingDays(db, today, UPCOMING_DAYS), mailingPart(db, today)])
+  return { today, tomorrow: addDays(today, 1), bookings: bookingsData, days, mailing }
 }

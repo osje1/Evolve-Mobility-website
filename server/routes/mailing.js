@@ -1,19 +1,15 @@
 // Mailing API. Dashboard routes live under /api/beheer/mailing (session and origin check in server/app.js);
 // the public routes (unsubscribe, cron, webhook) under /api/mailing.
-import { asc, eq } from 'drizzle-orm'
 import { bearerMatches } from '../lib/bearer.js'
 import { fileResponse, HttpError, json, notFound, readJson } from '../http.js'
-import { brands, dealerBrands, dealers } from '../db/schema.js'
 import { fieldErrors } from '../../shared/validation.js'
 import { MAILING_STEPS } from '../../shared/config.js'
-import { todayInAmsterdam } from '../../shared/time.js'
 import { loadSettings, MailingError } from '../mailing/common.js'
-import { isProduction, processingAllowed } from '../mailing/delivery.js'
 import {
   createCustomer,
+  customerIdsForFilters,
   deleteCustomer,
   deleteCustomers,
-  deletedCount,
   deleteList,
   exportCustomersCsv,
   getCustomer,
@@ -29,12 +25,16 @@ import {
   refreshRdw,
   restoreCustomers,
   resumeCustomer,
-  statusCounts,
+  resumeCustomers,
+  resumePreview,
   stopCustomer,
+  stopCustomers,
   updateCustomer,
 } from '../mailing/customers.js'
-import { processDueMailings, sentToday } from '../mailing/process.js'
-import { exportLogCsv, queueInvitations, sendLog, sendPreview, sendSelectionTest } from '../mailing/sending.js'
+import { processDueMailings } from '../mailing/process.js'
+import { exportLogCsv, LOG_PAGE_SIZE, queueInvitations, sendLog, sendPreview, sendSelectionTest } from '../mailing/sending.js'
+import { mailingChoices, mailingFigures, mailingStatus } from '../mailing/overview.js'
+import { getSentMail, listSentMails, maintainSentMails, sentMailHtml } from '../mailing/sentMails.js'
 import { getSettings, setPaused, updateSettings } from '../mailing/settings.js'
 import { getTemplate, previewValues, resetTemplate, saveTemplate, sendTemplateTest, templateMatrix } from '../mailing/templates.js'
 import { previewMailingCleanup, runMailingCleanup } from '../mailing/cleanup.js'
@@ -49,6 +49,8 @@ import {
   monthsSchema,
   pauseSchema,
   plateListSchema,
+  resumeOneSchema,
+  resumeSchema,
   selectionSchema,
   settingsSchema,
   templateSchema,
@@ -92,35 +94,45 @@ function handled(handler) {
 const route = (method, pattern, handler, extra = {}) => ({ method, pattern, handler: handled(handler), ...extra })
 const orNotFound = (value) => (value ? json(200, value) : notFound())
 
-async function dealerOptions(db) {
-  const rows = await db.select({ id: dealers.id, name: dealers.name, active: dealers.active }).from(dealers).orderBy(asc(dealers.name))
-  const links = await db
-    .select({ dealerId: dealerBrands.dealerId, id: brands.id, name: brands.name })
-    .from(dealerBrands)
-    .innerJoin(brands, eq(brands.id, dealerBrands.brandId))
-    .orderBy(asc(brands.name))
-  return rows.map((dealer) => ({ ...dealer, brands: links.filter((link) => link.dealerId === dealer.id).map(({ id, name }) => ({ id, name })) }))
+// Reads an optional JSON body: an empty body or {} is the same as no options.
+async function parseOptional(schema, request) {
+  const text = await request.clone().text()
+  if (!text.trim()) return schema.parse({})
+  return parse(schema, request)
+}
+
+// The HTML of a sent mail, shown in a sandboxed frame on the dashboard: no scripts, no forms, nothing
+// loaded from the dashboard itself. Images (the logo) may load over https.
+function mailHtmlResponse(html) {
+  return new Response(html.replace(/<head>/i, '<head><base target="_blank">'), {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src https: data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-popups allow-popups-to-escape-sandbox",
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'no-referrer',
+    },
+  })
 }
 
 const P = '\\/api\\/beheer\\/mailing'
 const re = (path) => new RegExp(`^${P}${path}$`)
 
 export const mailingAdminRoutes = [
+  // Everything at once (kept for existing callers): status, counts, dealers and brands.
   route('GET', re('\\/overzicht'), async ({ db, ctx }) => {
-    const settings = await loadSettings(db)
-    await purgeDeletedCustomers(db, ctx.now())
-    return json(200, {
-      counts: await statusCounts(db),
-      deletedCount: await deletedCount(db),
-      paused: settings.paused,
-      dailyLimit: settings.dailyLimit,
-      usedToday: await sentToday(db, todayInAmsterdam(ctx.now())),
-      production: isProduction(),
-      processingAllowed: processingAllowed(),
-      dealers: await dealerOptions(db),
-      brands: await db.select({ id: brands.id, name: brands.name, active: brands.active }).from(brands).orderBy(asc(brands.name)),
-    })
+    const status = await mailingStatus(db, ctx.now())
+    const [figures, choices] = await Promise.all([mailingFigures(db, ctx.now()), mailingChoices(db)])
+    return json(200, { ...status, counts: figures.counts, ...choices })
   }),
+  // The parts the dashboard loads side by side: the top of every Mailing tab, the filter choices, and the
+  // figures of the Overzicht tab.
+  route('GET', re('\\/status'), async ({ db, ctx }) => json(200, await mailingStatus(db, ctx.now()))),
+  route('GET', re('\\/keuzes'), async ({ db }) => json(200, await mailingChoices(db))),
+  route('GET', re('\\/kengetallen'), async ({ db, ctx }) => json(200, await mailingFigures(db, ctx.now()))),
 
   // Klanten
   route('GET', re('\\/klanten'), async ({ db, url }) => json(200, await listCustomers(db, readCustomerFilters(url)))),
@@ -133,12 +145,27 @@ export const mailingAdminRoutes = [
     orNotFound(await updateCustomer(db, toId(id), await parse(customerSchema, request), ctx.now())),
   ),
   route('DELETE', re('\\/klanten\\/(\\d+)'), async ({ db, params: [id], ctx }) => ((await deleteCustomer(db, toId(id), ctx.now())) ? json(200, { deleted: true }) : notFound())),
-  route('POST', re('\\/klanten\\/verwijderen'), async ({ db, request, ctx }) => json(200, await deleteCustomers(db, (await parse(idsSchema, request)).ids, ctx.now()))),
+  route('POST', re('\\/klanten\\/verwijderen'), async ({ db, request, ctx }) => {
+    const selection = await parse(selectionSchema, request)
+    if (selection.ids) return json(200, await deleteCustomers(db, (await idsSchema.parseAsync(selection)).ids, ctx.now()))
+    const ids = (await customerIdsForFilters(db, selection.filters)).map((row) => row.id)
+    return json(200, await deleteCustomers(db, ids, ctx.now()))
+  }),
+  // Stop and resume invitations for a selection ({ ids } or { filters }).
+  route('POST', re('\\/klanten\\/stoppen'), async ({ db, request, ctx }) => json(200, await stopCustomers(db, await parse(selectionSchema, request), ctx.now()))),
+  route('POST', re('\\/klanten\\/hervatten\\/voorbeeld'), async ({ db, request }) => json(200, await resumePreview(db, await parse(selectionSchema, request)))),
+  route('POST', re('\\/klanten\\/hervatten'), async ({ db, request, ctx }) => {
+    const input = await parse(resumeSchema, request)
+    return json(200, await resumeCustomers(db, input, { confirmSelfUnsubscribed: input.bevestigAfmelding === true }, ctx.now()))
+  }),
   route('GET', re('\\/verwijderd'), async ({ db, ctx }) => json(200, await listDeletedCustomers(db, ctx.now()))),
   route('POST', re('\\/verwijderd\\/definitief'), async ({ db, request }) => json(200, await purgeCustomers(db, (await parse(idsSchema, request)).ids))),
   route('POST', re('\\/verwijderd\\/terugzetten'), async ({ db, request, ctx }) => json(200, await restoreCustomers(db, (await parse(idsSchema, request)).ids, ctx.now()))),
   route('POST', re('\\/klanten\\/(\\d+)\\/stoppen'), async ({ db, params: [id], ctx }) => orNotFound(await stopCustomer(db, toId(id), ctx.now()))),
-  route('POST', re('\\/klanten\\/(\\d+)\\/hervatten'), async ({ db, params: [id], ctx }) => orNotFound(await resumeCustomer(db, toId(id), ctx.now()))),
+  route('POST', re('\\/klanten\\/(\\d+)\\/hervatten'), async ({ db, request, params: [id], ctx }) => {
+    const input = await parseOptional(resumeOneSchema, request)
+    return orNotFound(await resumeCustomer(db, toId(id), ctx.now(), { confirmSelfUnsubscribed: input.bevestigAfmelding === true }))
+  }),
   route('POST', re('\\/klanten\\/(\\d+)\\/rdw'), async ({ db, params: [id], ctx }) => orNotFound(await refreshRdw(db, toId(id), ctx.now()))),
   route('POST', re('\\/rdw'), async ({ db, request }) => json(200, { results: await rdwForPlates(db, (await parse(plateListSchema, request)).kentekens) })),
   route('GET', re('\\/lijsten'), async ({ db }) => json(200, { lists: await listNames(db) })),
@@ -187,11 +214,28 @@ export const mailingAdminRoutes = [
   route('PUT', re('\\/instellingen'), async ({ db, request, ctx }) => json(200, await updateSettings(db, await parse(settingsSchema, request), ctx.now()))),
 
   // Verzendlog
+  // Without offset the newest 500 (as before); the dashboard pages per LOG_PAGE_SIZE with an offset.
   route('GET', re('\\/log'), async ({ db, url }) => {
     const status = url.searchParams.get('status')
-    return json(200, { sends: await sendLog(db, { status: ['bezig', 'verzonden', 'mislukt', 'onbekend'].includes(status) ? status : null }) })
+    const filter = ['bezig', 'verzonden', 'mislukt', 'onbekend'].includes(status) ? status : null
+    if (!url.searchParams.has('offset')) return json(200, { sends: await sendLog(db, { status: filter }) })
+    const offset = Math.max(0, Math.min(1000000, Number.parseInt(url.searchParams.get('offset'), 10) || 0))
+    const sends = await sendLog(db, { status: filter, limit: LOG_PAGE_SIZE + 1, offset })
+    return json(200, { sends: sends.slice(0, LOG_PAGE_SIZE), offset, hasMore: sends.length > LOG_PAGE_SIZE })
   }),
   route('GET', re('\\/log\\.csv'), async ({ db }) => fileResponse(await exportLogCsv(db), { contentType: 'text/csv; charset=utf-8', filename: 'mailing-verzendlog.csv' })),
+
+  // Verzonden: every mail to a customer of the last month. Opening it removes older mails.
+  route('GET', re('\\/verzonden'), async ({ db, url, ctx }) => {
+    await maintainSentMails(db, ctx.now())
+    const filters = Object.fromEntries(['zoek', 'soort', 'status', 'klant', 'offset'].map((name) => [name, url.searchParams.get(name) ?? '']))
+    return json(200, await listSentMails(db, filters, ctx.now()))
+  }),
+  route('GET', re('\\/verzonden\\/(\\d+)'), async ({ db, params: [id], ctx }) => orNotFound(await getSentMail(db, toId(id), ctx.now()))),
+  route('GET', re('\\/verzonden\\/(\\d+)\\/html'), async ({ db, params: [id], ctx }) => {
+    const html = await sentMailHtml(db, toId(id), ctx.now())
+    return html === null ? notFound() : mailHtmlResponse(html)
+  }),
 
   // Opruimen
   route('GET', re('\\/opruimen'), async ({ db, url, ctx }) => {
@@ -218,6 +262,7 @@ export const mailingPublicRoutes = [
   route('GET', /^\/api\/mailing\/cron$/, async ({ db, request, ctx }) => {
     if (!bearerMatches(request, process.env.CRON_SECRET)) return json(401, { error: 'unauthorized', message: 'Niet toegestaan.' })
     const purged = await purgeDeletedCustomers(db, ctx.now())
+    await maintainSentMails(db, ctx.now())
     return json(200, { ...(await processDueMailings(db, { now: ctx.now(), budgetMs: BUDGET_CRON_MS, trigger: 'cron' })), purged: purged.count })
   }),
   route('POST', /^\/api\/mailing\/webhook\/resend$/, async ({ db, request, ctx }) => {

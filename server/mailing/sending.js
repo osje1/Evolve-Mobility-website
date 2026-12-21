@@ -23,8 +23,8 @@ const SKIP_REASONS = {
   herinnering_2: 'heeft de uitnodiging al gekregen',
   afgelopen: 'heeft de uitnodiging al gekregen',
   ingepland: 'heeft al een afspraak ingepland',
-  afgemeld: 'heeft zich afgemeld',
-  gestopt: 'reeks is gestopt',
+  afgemeld: 'heeft zich afgemeld (uitnodigingen gestopt door de klant)',
+  gestopt: 'uitnodigingen gestopt door u',
   onbruikbaar: 'e-mailadres is onbruikbaar',
 }
 
@@ -89,6 +89,9 @@ export async function sendPreview(db, selection, now) {
   return {
     total: customers.length,
     eligible: eligible.length,
+    // Skipped because their invitations are stopped (by the admin or by the customer). A stopped customer
+    // who booked anyway counts as "ingepland".
+    stoppedSkipped: customers.filter((customer) => customer.status === 'gestopt' || customer.status === 'afgemeld').length,
     eligibleIds: eligible.map((customer) => customer.id),
     skipped: Object.entries(skipped).map(([reason, count]) => ({ reason, count })),
     perBrand,
@@ -155,8 +158,9 @@ export async function sendSelectionTest(db, selection) {
 }
 
 const LOG_LIMIT = 500
+export const LOG_PAGE_SIZE = 50
 
-export async function sendLog(db, { status, limit = LOG_LIMIT } = {}) {
+export async function sendLog(db, { status, limit = LOG_LIMIT, offset = 0 } = {}) {
   const query = db
     .select({
       send: mailingSends,
@@ -169,6 +173,7 @@ export async function sendLog(db, { status, limit = LOG_LIMIT } = {}) {
     .where(status ? eq(mailingSends.status, status) : undefined)
     .orderBy(desc(mailingSends.claimedAt), desc(mailingSends.id))
     .limit(limit)
+    .offset(offset)
   return (await query).map((row) => ({
     id: row.send.id,
     customerId: row.send.customerId,

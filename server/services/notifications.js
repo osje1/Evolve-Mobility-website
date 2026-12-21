@@ -12,7 +12,8 @@ import {
 } from '../mail/templates.js'
 import { appBaseUrl } from '../lib/baseUrl.js'
 import { logError, logInfo } from '../lib/log.js'
-import { MAIL_TYPES } from '../../shared/config.js'
+import { MAIL_FROM, MAIL_REPLY_TO, MAIL_TYPES } from '../../shared/config.js'
+import { recordSentMail } from '../mailing/sentMails.js'
 import { normalizeTime } from '../../shared/time.js'
 import { formatLicensePlate } from '../../shared/validation.js'
 
@@ -117,8 +118,30 @@ async function recordResult(db, bookingId, type, result) {
   })
 }
 
-// Sends one mail for a booking. Returns { ok, error? }. Never throws.
-export async function sendBookingMail(db, bookingId, type) {
+// Mails to the customer (not the notification to the admin) are kept in Verzonden.
+const CUSTOMER_TYPES = new Set([MAIL_TYPES.CUSTOMER_CONFIRMATION, MAIL_TYPES.REJECTION, MAIL_TYPES.CANCELLATION])
+
+function recordCustomerMail(db, booking, type, message, result, sentAt) {
+  return recordSentMail(db, {
+    kind: type,
+    status: result.ok ? 'verzonden' : result.outcome === 'unknown' ? 'onbekend' : 'mislukt',
+    recipientEmail: message.to,
+    recipientName: [booking.firstName, booking.lastName].filter(Boolean).join(' '),
+    sender: message.from ?? MAIL_FROM,
+    replyTo: message.replyTo ?? MAIL_REPLY_TO,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+    attachments: (message.attachments ?? []).map((attachment) => ({ filename: attachment.filename })),
+    sentAt,
+    error: result.ok ? null : result.error,
+    bookingId: booking.id,
+  })
+}
+
+// Sends one mail for a booking. Returns { ok, error? }. Never throws. `now` (the app clock) is
+// the moment stored in Verzonden.
+export async function sendBookingMail(db, bookingId, type, { now } = {}) {
   try {
     const data = await loadBooking(db, bookingId)
     if (!data) return { ok: false, error: 'booking_not_found' }
@@ -137,9 +160,11 @@ export async function sendBookingMail(db, bookingId, type) {
       await recordResult(db, bookingId, type, result)
       return result
     }
+    const sentAt = now ?? new Date()
     const result = await sendMail(message)
     if (!result.ok) logInfo('mail_failed', { type, error: result.error, bookingId })
     await recordResult(db, bookingId, type, result)
+    if (CUSTOMER_TYPES.has(type)) await recordCustomerMail(db, data.booking, type, message, result, sentAt)
     return result
   } catch (error) {
     logError(`mail_${type}`, error)
@@ -147,9 +172,9 @@ export async function sendBookingMail(db, bookingId, type) {
   }
 }
 
-export async function sendNewBookingMails(db, bookingId) {
+export async function sendNewBookingMails(db, bookingId, options = {}) {
   await Promise.all([
-    sendBookingMail(db, bookingId, MAIL_TYPES.CUSTOMER_CONFIRMATION),
-    sendBookingMail(db, bookingId, MAIL_TYPES.ADMIN_NOTIFICATION),
+    sendBookingMail(db, bookingId, MAIL_TYPES.CUSTOMER_CONFIRMATION, options),
+    sendBookingMail(db, bookingId, MAIL_TYPES.ADMIN_NOTIFICATION, options),
   ])
 }

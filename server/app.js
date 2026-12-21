@@ -69,7 +69,7 @@ export function createApp(options = {}) {
       options.afterBookingCreated ??
       (async (db, bookingId) => {
         await enrichBookingVehicle(db, bookingId)
-        await sendNewBookingMails(db, bookingId)
+        await sendNewBookingMails(db, bookingId, { now: ctx.now() })
       }),
     ...options.ctx,
   }

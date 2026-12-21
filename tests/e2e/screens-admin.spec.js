@@ -7,6 +7,7 @@ test.skip(!process.env.SCREENSHOTS, 'Screenshots only on request')
 
 test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop')
+  test.setTimeout(300000)
   consoleGuard.allow(/status of 401/)
   const ford = await createBrand(db, 'Ford')
   const mercedes = await createBrand(db, 'Mercedes')
@@ -31,13 +32,18 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
     dagplanning: [`/beheer/dagplanning/${dates[1]}`, /Dagplanning/],
     dealers: ['/beheer/dealers', 'Dealers en merken'],
     opruimen: ['/beheer/opruimen', 'Persoonsgegevens opruimen'],
+    opdrachtnemers: ['/beheer/opdrachtnemers', 'Opdrachtnemers'],
+    presentie: ['/beheer/presentie', 'Presentie'],
+    vergoedingen: ['/beheer/vergoedingen', 'Vergoedingen'],
+    beveiliging: ['/beheer/beveiliging', 'Beveiliging'],
   }
-  for (const width of [375, 768, 1440]) {
+  for (const width of [375, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (const [name, [url, heading]] of Object.entries(pages)) {
       await page.goto(url)
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
       await page.waitForLoadState('networkidle')
+      await expect(page.locator('[data-skeleton]')).toHaveCount(0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect.soft(overflow, `horizontal overflow on ${name} at ${width}`).toBeLessThanOrEqual(0)
       await page.screenshot({ path: `screenshots/beheer-${name}-${width}.png`, fullPage: true })
@@ -50,9 +56,12 @@ test('dashboard pages', async ({ page, db, consoleGuard }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/beheer/agenda')
     await page.getByRole('button', { name: new RegExp(`^${formatDateLong(dates[1])},`) }).click()
-    await expect(page.getByRole('region', { name: 'Afspraken deze dag' })).toContainText('Anna Bakker')
+    await expect(page.getByRole('region', { name: /^Gomes,/ })).toContainText('2/6 ingeschreven')
     await page.screenshot({ path: `screenshots/beheer-agenda-dag-${width}.png`, fullPage: true })
-    await page.getByRole('button', { name: new RegExp(`^${formatDateLong(dates[2])},`) }).click()
+    const later = page.getByRole('button', { name: new RegExp(`^${formatDateLong(dates[2])},`) })
+    // The date may be in the next month.
+    if (!(await later.isVisible())) await page.getByRole('button', { name: 'Volgende maand' }).click()
+    await later.click()
     await page.screenshot({ path: `screenshots/beheer-agenda-keuze-${width}.png`, fullPage: true })
 
     await page.goto('/beheer/dealers')

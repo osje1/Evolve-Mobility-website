@@ -56,12 +56,13 @@ export function Panel({ className = '', children, ...rest }) {
   )
 }
 
-// Loads data from the dashboard API; reload() fetches again.
+// Loads data from the dashboard API, always fresh; reload() fetches again. path null: nothing is loaded.
 export function useAdminData(path) {
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
   // Only the newest request may update the state, so a slow older answer never overwrites a newer one.
   const sequence = useRef(0)
   const load = useCallback(async () => {
+    if (path === null) return null
     const request = ++sequence.current
     try {
       const data = await adminApi(path)
@@ -79,13 +80,37 @@ export function useAdminData(path) {
   return { ...state, reload: load, setData: (data) => setState({ status: 'ready', data, error: null }) }
 }
 
-export function LoadState({ state, children }) {
+const SKELETON_WIDTHS = ['w-2/5', 'w-1/3', 'w-1/2', 'w-1/4']
+
+// Grey placeholders in the place of the content while it loads (instead of an empty screen). Screen
+// readers hear "Bezig met laden...".
+export function Skeleton({ rows = 5, className = '' }) {
+  return (
+    <div role="status" data-skeleton="" className={`grid gap-2 ${className}`}>
+      <span className="sr-only">Bezig met laden...</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} aria-hidden="true" className="flex h-16 items-center gap-4 rounded-2xl border border-ink-100 bg-white px-4 shadow-base">
+          <span className={`h-3 rounded-full bg-ink-100 motion-safe:animate-pulse ${SKELETON_WIDTHS[index % SKELETON_WIDTHS.length]}`} />
+          <span className="ml-auto h-3 w-16 rounded-full bg-ink-100 motion-safe:animate-pulse" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// While the code of a page loads: the title and the content as placeholders.
+export function PageSkeleton() {
+  return (
+    <div data-skeleton="">
+      <div aria-hidden="true" className="mb-6 h-9 w-56 rounded-xl bg-ink-100 motion-safe:animate-pulse" />
+      <Skeleton />
+    </div>
+  )
+}
+
+export function LoadState({ state, children, skeleton }) {
   if (state.status === 'loading' && !state.data) {
-    return (
-      <p role="status" className="py-8 text-ink-500">
-        Bezig met laden...
-      </p>
-    )
+    return skeleton ?? <Skeleton className="py-2" />
   }
   if (state.status === 'error' && !state.data) {
     return (

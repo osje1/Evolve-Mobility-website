@@ -64,7 +64,7 @@ function UnsubscribePage() {
         )}
         {state === 'done' && (
           <div className="mt-6 grid gap-4" role="status">
-            <p className="text-lg leading-relaxed text-ink-700">U bent afgemeld. U ontvangt van ons geen herinneringen meer over de training.</p>
+            <p className="text-lg leading-relaxed text-ink-700">U bent afgemeld. U ontvangt van ons geen uitnodigingen of herinneringen meer over de training.</p>
             <p className="text-ink-600">Wilt u de training toch volgen? Dan kunt u zich nog steeds aanmelden via de link in de eerdere mail.</p>
           </div>
         )}

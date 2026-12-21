@@ -195,6 +195,20 @@ describe('presence reports in the dashboard', () => {
     expect((await call(app, 'GET', '/api/beheer/presentie', { cookie: trainer.cookie })).status).toBe(401)
   })
 
+  it('gives the signatures of one day in one request, never to a trainer and never cached', async () => {
+    const { trainer, anna } = await finishedDay()
+    const [day] = (await call(app, 'GET', '/api/beheer/presentie?van=2027-02-01&tot=2027-02-28', { cookie: admin })).data.days
+    const ids = day.lines.map((line) => line.bookingId ?? line.id)
+    const batch = await call(app, 'GET', `/api/beheer/presentie/handtekeningen?ids=${ids.join(',')},abc,-1`, { cookie: admin })
+    expect(batch.status).toBe(200)
+    expect(batch.headers.get('cache-control')).toContain('no-store')
+    // Only Anna signed; Bert (niet aanwezig) has no signature.
+    expect(Object.keys(batch.data.signatures)).toEqual([String(anna.id)])
+    expect(batch.data.signatures[anna.id]).toBe(SIGNATURE)
+    expect((await call(app, 'GET', '/api/beheer/presentie/handtekeningen?ids=', { cookie: admin })).data).toEqual({ signatures: {} })
+    expect((await call(app, 'GET', `/api/beheer/presentie/handtekeningen?ids=${anna.id}`, { cookie: trainer.cookie })).status).toBe(401)
+  })
+
   it('the PDF has the dealer, period, total and lines, and no phone, e-mail, fee or project number', async () => {
     const { planning } = await finishedDay()
     const pdf = await fetchPdf(app, `/api/beheer/presentie.pdf?van=2027-02-01&tot=2027-02-28&dealer=${gomes.dealer.id}`, admin)

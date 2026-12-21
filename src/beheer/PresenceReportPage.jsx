@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { buttonClasses } from '../ui/ActionButton.jsx'
+import { adminApi } from './adminApi.js'
 import { LoadState, PageHeader, Panel, inputClass, useAdminData } from './ui.jsx'
 import { PRESENCE_LABELS } from '../../shared/portal.js'
 import { formatDateLong, formatInstant } from '../../shared/time.js'
@@ -11,12 +13,61 @@ function timeOf(instant) {
   return new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }).format(new Date(instant))
 }
 
+// Signatures are fetched per day, in one request, when the day comes into view (instead of one request per
+// signature). Always fresh: a reload of the report fetches them again.
+function useSignatures(report) {
+  const [signatures, setSignatures] = useState({})
+  const requested = useRef(new Set())
+  useEffect(() => {
+    requested.current = new Set()
+    setSignatures({})
+  }, [report])
+  const request = useCallback(async (ids) => {
+    const missing = ids.filter((id) => !requested.current.has(id))
+    if (missing.length === 0) return
+    missing.forEach((id) => requested.current.add(id))
+    try {
+      const result = await adminApi(`/presentie/handtekeningen?ids=${missing.join(',')}`)
+      setSignatures((current) => ({ ...current, ...result.signatures }))
+    } catch {
+      missing.forEach((id) => requested.current.delete(id))
+    }
+  }, [])
+  return [signatures, request]
+}
+
+// Calls onVisible once the element is (nearly) on screen.
+function VisibleTrigger({ onVisible }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+    if (typeof IntersectionObserver === 'undefined') {
+      onVisible()
+      return undefined
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect()
+          onVisible()
+        }
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [onVisible])
+  return <span ref={ref} aria-hidden="true" />
+}
+
 // Presence reports of finished days. Filtering on one dealer and a period gives the PDF for the invoice
 // to that dealer.
 function PresenceReportPage() {
   const [params, setParams] = useSearchParams()
   const query = new URLSearchParams(FILTERS.filter((name) => params.get(name)).map((name) => [name, params.get(name)])).toString()
   const state = useAdminData(`/presentie${query ? `?${query}` : ''}`)
+  const [signatures, requestSignatures] = useSignatures(state.data)
 
   function update(name, value) {
     const next = new URLSearchParams(params)
@@ -95,6 +146,7 @@ function PresenceReportPage() {
 
               {data.days.map((day) => (
                 <Panel key={`${day.date}-${day.location.id}`} aria-label={`${formatDateLong(day.date)}, ${day.dealer.name}`}>
+                  <VisibleTrigger onVisible={() => requestSignatures(day.lines.filter((line) => line.hasSignature).map((line) => line.bookingId))} />
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <div>
                       <h2 className="text-lg font-semibold first-letter:uppercase">
@@ -126,8 +178,10 @@ function PresenceReportPage() {
                             {line.adjusted ? ', aangepast door beheer' : ''}
                           </span>
                         </span>
-                        {line.hasSignature ? (
-                          <img src={`/api/beheer/presentie/${line.bookingId}/handtekening`} alt={`Handtekening van ${line.customerName}`} className="h-10 w-24 rounded-md border border-ink-100 bg-white object-contain" loading="lazy" />
+                        {line.hasSignature && signatures[line.bookingId] ? (
+                          <img src={signatures[line.bookingId]} alt={`Handtekening van ${line.customerName}`} className="h-10 w-24 rounded-md border border-ink-100 bg-white object-contain" />
+                        ) : line.hasSignature ? (
+                          <span className="h-10 w-24 rounded-md border border-ink-100 bg-ink-50 motion-safe:animate-pulse" aria-hidden="true" />
                         ) : (
                           <span className="w-24" aria-hidden="true" />
                         )}

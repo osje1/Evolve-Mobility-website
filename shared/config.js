@@ -115,3 +115,24 @@ export const MAILING_STATUS_LABELS = Object.freeze({
   onbruikbaar: 'E-mail onbruikbaar',
   afgelopen: 'Reeks afgelopen',
 })
+// Mails to customers in "Verzonden": kinds, statuses and how long they are kept.
+export const SENT_MAIL_KIND_LABELS = Object.freeze({
+  uitnodiging: 'Uitnodiging',
+  herinnering_1: 'Herinnering 1',
+  herinnering_2: 'Herinnering 2',
+  bevestiging_klant: 'Bevestiging afspraak',
+  afwijzing: 'Afwijzing',
+  annulering: 'Annulering',
+})
+export const SENT_MAIL_STATUS_LABELS = Object.freeze({
+  verzonden: 'Verzonden',
+  mislukt: 'Mislukt',
+  onbekend: 'Onbekend',
+})
+export const SENT_MAIL_RETENTION_MONTHS = 1
+// Who stopped the invitations of a mailing customer.
+export const MAILING_STOPPED_BY_LABELS = Object.freeze({
+  beheer: 'door u',
+  klant: 'door de klant',
+  systeem: 'automatisch',
+})

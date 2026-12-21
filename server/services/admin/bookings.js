@@ -240,7 +240,7 @@ export async function changeStatus(db, id, action, { explanation = null, now }) 
     return row
   })
 
-  const mail = transition.mail ? await sendBookingMail(db, updated.id, transition.mail) : null
+  const mail = transition.mail ? await sendBookingMail(db, updated.id, transition.mail, { now }) : null
   return { booking: await getBooking(db, id), mail: mail ? { ok: mail.ok } : null }
 }
 
@@ -258,14 +258,14 @@ const RESEND_ALLOWED = {
   annulering: [BOOKING_STATUS.CANCELLED],
 }
 
-export async function resendMail(db, id, type) {
+export async function resendMail(db, id, type, { now } = {}) {
   const [row] = await db.select({ status: bookings.status, anonymizedAt: bookings.anonymizedAt }).from(bookings).where(eq(bookings.id, id))
   if (!row) throw new AdminError(404, 'not_found', 'Boeking niet gevonden.')
   if (row.anonymizedAt) throw new AdminError(409, 'anonymized', 'De gegevens van deze boeking zijn opgeruimd.')
   if (!RESEND_ALLOWED[type].includes(row.status)) {
     throw new AdminError(409, 'invalid_status', 'Deze mail past niet bij de huidige status van de boeking.')
   }
-  const result = await sendBookingMail(db, id, type)
+  const result = await sendBookingMail(db, id, type, { now })
   return { ok: result.ok, booking: await getBooking(db, id) }
 }
 

@@ -7,7 +7,9 @@ import { MAILING_STEP_LABELS } from '../../../shared/config.js'
 import { formatDateLong } from '../../../shared/time.js'
 import CustomerForm, { RdwLine } from './CustomerForm.jsx'
 import MailingStatusBadge from './MailingStatusBadge.jsx'
+import ResumeDialog, { resumeResultText } from './ResumeDialog.jsx'
 import { when } from './format.js'
+import { formatDateMedium, todayInAmsterdam } from '../../../shared/time.js'
 
 const SEND_STATUS = {
   bezig: 'Wordt verstuurd',
@@ -17,10 +19,15 @@ const SEND_STATUS = {
 }
 
 const STOP_TEXTS = {
-  handmatig: 'Handmatig gestopt',
-  afgemeld: 'Afgemeld via de link in de mail',
-  klacht: 'Als spam gemeld, telt als afmelding',
+  handmatig: 'Handmatig gestopt door u',
+  afgemeld: 'Afgemeld via de link in de mail, door de klant zelf',
+  klacht: 'Als spam gemeld door de klant, telt als afmelding',
   onbruikbaar: 'E-mailadres onbruikbaar',
+}
+
+function stopLine(data) {
+  const text = STOP_TEXTS[data.stopReason] ?? data.stopReason
+  return data.stoppedAt ? `${text}, op ${formatDateMedium(todayInAmsterdam(new Date(data.stoppedAt)))}` : text
 }
 
 function Row({ label, children }) {
@@ -41,6 +48,7 @@ function CustomerDetail({ overview, onChange }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const deleteRef = useRef(null)
+  const resumeRef = useRef(null)
 
   async function action(path, success) {
     setBusy(true)
@@ -61,7 +69,7 @@ function CustomerDetail({ overview, onChange }) {
     try {
       await adminApi(`/mailing/klanten/${id}`, { method: 'DELETE' })
       onChange()
-      navigate('/beheer/mailing', { replace: true })
+      navigate('/beheer/mailing/klanten', { replace: true })
     } catch (error) {
       deleteRef.current?.close()
       showFlash(errorMessage(error), 'error')
@@ -74,7 +82,7 @@ function CustomerDetail({ overview, onChange }) {
     try {
       await adminApi('/mailing/verwijderd/terugzetten', { method: 'POST', body: { ids: [Number(id)] } })
       onChange()
-      navigate('/beheer/mailing', { replace: true })
+      navigate('/beheer/mailing/klanten', { replace: true })
     } catch (error) {
       showFlash(errorMessage(error), 'error')
       setBusy(false)
@@ -84,7 +92,7 @@ function CustomerDetail({ overview, onChange }) {
   return (
     <div>
       <p className="mb-4">
-        <Link to="/beheer/mailing" className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
+        <Link to="/beheer/mailing/klanten" className="text-sm font-semibold text-flare-700 underline underline-offset-4 hover:text-flare-800">
           Terug naar klanten
         </Link>
       </p>
@@ -93,7 +101,8 @@ function CustomerDetail({ overview, onChange }) {
         {(data) => {
           const stopped = Boolean(data.stopReason)
           const canStop = !stopped || data.stopReason === 'onbruikbaar'
-          const canResume = stopped && !['afgemeld', 'klacht'].includes(data.stopReason) && data.status !== 'afgemeld'
+          // Also after an unsubscribe, but then only after a warning and a confirmation (ResumeDialog).
+          const canResume = (stopped || data.unsubscribedAddress) && !data.deletedAt
           return (
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="grid content-start gap-6">
@@ -129,7 +138,7 @@ function CustomerDetail({ overview, onChange }) {
                       <Row label="Merk">{data.brand.name}</Row>
                       <Row label="Lijst">{data.list || 'Zonder naam'}</Row>
                       <Row label="Toegevoegd">{when(data.createdAt)}</Row>
-                      {stopped && <Row label="Gestopt">{STOP_TEXTS[data.stopReason] ?? data.stopReason}</Row>}
+                      {stopped && <Row label="Gestopt">{stopLine(data)}</Row>}
                       <Row label="Volgende mail">
                         {data.status === 'ingepland'
                           ? 'Geen, de klant heeft een afspraak ingepland.'
@@ -199,15 +208,29 @@ function CustomerDetail({ overview, onChange }) {
                   </ActionButton>
                 )}
                 {canStop && (
-                  <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => action('stoppen', 'De reeks is gestopt. Deze klant krijgt geen mails meer.')}>
-                    Reeks stoppen
+                  <ActionButton
+                    variant="secondary"
+                    fullWidth
+                    disabled={busy}
+                    onClick={() => action('stoppen', 'Uitnodigingen gestopt. Deze klant krijgt geen uitnodiging of herinnering meer.')}
+                  >
+                    Stop uitnodigingen
                   </ActionButton>
                 )}
                 {canResume && (
-                  <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => action('hervatten', 'De reeks is hervat.')}>
-                    Reeks hervatten
+                  <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => resumeRef.current?.open()}>
+                    Hervat uitnodigingen
                   </ActionButton>
                 )}
+                <ResumeDialog
+                  ref={resumeRef}
+                  selection={{ ids: [Number(id)] }}
+                  onDone={async (result) => {
+                    showFlash(resumeResultText(result))
+                    await customer.reload()
+                    onChange()
+                  }}
+                />
                 <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => action('rdw', 'RDW gegevens bijgewerkt.')}>
                   RDW opnieuw ophalen
                 </ActionButton>

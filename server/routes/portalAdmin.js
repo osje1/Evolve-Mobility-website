@@ -10,7 +10,7 @@ import { currentMonth } from '../portal/fees.js'
 import { addLocationSchema, adminPresenceSchema, confirmSchema, presenceFilterSchema, contractorUpdateSchema, inviteSchema, monthQuery, planSchema, planningUpdateSchema } from '../portal/schemas.js'
 import { addLocation, cancelLocationDay, cancelPlanning, confirmDay, dayView, planPerson, removeLocation, updatePlanning } from '../portal/planning.js'
 import { saveLocationDay } from '../services/admin/availability.js'
-import { finalizeDay, markPdfDownloaded, presenceReport, registerPresence, reopenDay, signatureOf, undownloadedBefore } from '../portal/presence.js'
+import { finalizeDay, markPdfDownloaded, presenceReport, registerPresence, reopenDay, signatureOf, signaturesOf, undownloadedBefore } from '../portal/presence.js'
 import { presencePdf, presencePdfName } from '../portal/presencePdf.js'
 import { locationsByDealer } from '../services/admin/availability.js'
 import { cleanupCutoff } from '../services/admin/cleanup.js'
@@ -88,6 +88,11 @@ export const portalAdminRoutes = [
     if (!png) return notFound()
     return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
   }),
+  // Signatures of several bookings at once (one day of the presence report): { signatures: { id: dataUrl } }.
+  route('GET', /^\/api\/beheer\/presentie\/handtekeningen$/, async ({ db, url }) => {
+    const ids = [...new Set((url.searchParams.get('ids') ?? '').split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0 && id <= 2147483647))].slice(0, 200)
+    return json(200, { signatures: await signaturesOf(db, ids) })
+  }),
   route('POST', /^\/api\/beheer\/dag\/([^/]+)\/locaties\/(\d+)\/afronden$/, async ({ db, params: [date, locationId], ctx }) => {
     await finalizeDay(db, { owner: true }, toDate(date), toId(locationId), ctx.now())
     return json(200, await dayView(db, toDate(date), ctx.now()))
@@ -100,15 +105,16 @@ export const portalAdminRoutes = [
   // Presence reports of finished days, filtered on period, dealer, location and trainer; and the PDF.
   route('GET', /^\/api\/beheer\/presentie$/, async ({ db, url, ctx }) => {
     const filters = readPresenceFilters(url, ctx.now())
-    const days = await presenceReport(db, filters)
-    const dealers = (await locationsByDealer(db)).map((dealer) => ({ id: dealer.id, name: dealer.name, locations: dealer.locations.map(({ id, name, city }) => ({ id, name, city })) }))
-    const trainers = (await listContractors(db)).filter((item) => item.letter).map(({ id, name, letter }) => ({ id, name, letter }))
+    // Without the signatures themselves: the page fetches those per day (signatures endpoint below).
+    const [days, dealerRows, contractorRows] = await Promise.all([presenceReport(db, filters, { withSignatures: false }), locationsByDealer(db), listContractors(db)])
+    const dealers = dealerRows.map((dealer) => ({ id: dealer.id, name: dealer.name, locations: dealer.locations.map(({ id, name, city }) => ({ id, name, city })) }))
+    const trainers = contractorRows.filter((item) => item.letter).map(({ id, name, letter }) => ({ id, name, letter }))
     return json(200, {
       filters,
       dealers,
       trainers: [{ id: 'eigenaar', name: OWNER_NAME, letter: null }, ...trainers],
       present: days.reduce((sum, day) => sum + day.present, 0),
-      days: days.map((day) => ({ ...day, lines: day.lines.map(({ signature, ...line }) => ({ ...line, hasSignature: Boolean(signature) })) })),
+      days,
     })
   }),
   route('GET', /^\/api\/beheer\/presentie\.pdf$/, async ({ db, url, ctx }) => {

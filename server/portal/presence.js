@@ -36,7 +36,10 @@ export async function presenceForBookings(db, bookingIds, { withSignature = fals
       registeredAt: presence.registeredAt,
       byOwner: presence.byOwner,
       adjustedByAdminAt: presence.adjustedByAdminAt,
-      signature: presence.signature,
+      updatedAt: presence.updatedAt,
+      // The signature itself only when asked for: it is the largest part by far.
+      signature: withSignature ? presence.signature : sql`null`,
+      hasSignature: sql`${presence.signature} is not null`,
       firstName: contractors.firstName,
       lastName: contractors.lastName,
     })
@@ -49,7 +52,8 @@ export async function presenceForBookings(db, bookingIds, { withSignature = fals
       registeredAt: row.registeredAt,
       registeredBy: registeredBy(row),
       adjusted: Boolean(row.adjustedByAdminAt),
-      hasSignature: Boolean(row.signature),
+      hasSignature: Boolean(row.hasSignature),
+      version: row.updatedAt ? new Date(row.updatedAt).getTime() : null,
       ...(withSignature ? { signature: row.signature } : {}),
     })
   }
@@ -176,7 +180,9 @@ export async function reopenDay(db, date, locationId) {
 
 // Presence report for the dashboard and the PDF: finished days in a period, optionally for one dealer,
 // location or trainer. Only what the dealer needs: no phone numbers, e-mail addresses, fees or project numbers.
-export async function presenceReport(db, { from, to, dealerId = null, locationId = null, trainer = null }) {
+// withSignatures: the PDF needs the signatures themselves; the dashboard only whether there is one (and its
+// version, so the browser may keep it until it changes). Four queries, whatever the number of days.
+export async function presenceReport(db, { from, to, dealerId = null, locationId = null, trainer = null }, { withSignatures = true } = {}) {
   const conditions = [isNotNull(presenceDays.finalizedAt)]
   if (from) conditions.push(gte(presenceDays.date, from))
   if (to) conditions.push(lte(presenceDays.date, to))
@@ -189,23 +195,37 @@ export async function presenceReport(db, { from, to, dealerId = null, locationId
     .innerJoin(dealers, eq(dealers.id, locations.dealerId))
     .where(and(...conditions))
     .orderBy(asc(presenceDays.date), asc(dealers.name))
-  const result = []
-  for (const day of days) {
-    const rows = await db
+  if (days.length === 0) return []
+  const keyOf = (date, location) => `${date}|${location}`
+  const dayKeys = days.map((day) => keyOf(day.date, day.locationId))
+  const dates = [...new Set(days.map((day) => day.date))]
+  const locationIds = [...new Set(days.map((day) => day.locationId))]
+  const inDays = (dateColumn, locationColumn) => and(inArray(dateColumn, dates), inArray(locationColumn, locationIds))
+  const [bookingRows, trainerRows] = await Promise.all([
+    db
       .select()
       .from(bookings)
-      .where(and(eq(bookings.date, day.date), eq(bookings.locationId, day.locationId), inArray(bookings.status, HOLDING_STATUSES)))
-      .orderBy(asc(bookings.startTime), asc(bookings.seat))
-    const states = await presenceForBookings(
-      db,
-      rows.map((row) => row.id),
-      { withSignature: true },
-    )
-    const trainers = await db
-      .select({ owner: plannings.owner, firstName: contractors.firstName, lastName: contractors.lastName, contractorId: plannings.contractorId })
+      .where(and(inDays(bookings.date, bookings.locationId), inArray(bookings.status, HOLDING_STATUSES)))
+      .orderBy(asc(bookings.startTime), asc(bookings.seat)),
+    db
+      .select({ date: plannings.date, locationId: plannings.locationId, owner: plannings.owner, firstName: contractors.firstName, lastName: contractors.lastName, contractorId: plannings.contractorId })
       .from(plannings)
       .leftJoin(contractors, eq(contractors.id, plannings.contractorId))
-      .where(and(eq(plannings.date, day.date), eq(plannings.locationId, day.locationId), eq(plannings.status, 'bevestigd')))
+      .where(and(inDays(plannings.date, plannings.locationId), eq(plannings.status, 'bevestigd')))
+      .orderBy(asc(plannings.id)),
+  ])
+  const wanted = new Set(dayKeys)
+  const dayBookings = bookingRows.filter((row) => wanted.has(keyOf(row.date, row.locationId)))
+  const states = await presenceForBookings(
+    db,
+    dayBookings.map((row) => row.id),
+    { withSignature: withSignatures },
+  )
+  const result = []
+  for (const day of days) {
+    const key = keyOf(day.date, day.locationId)
+    const rows = dayBookings.filter((row) => keyOf(row.date, row.locationId) === key)
+    const trainers = trainerRows.filter((row) => keyOf(row.date, row.locationId) === key)
     const trainerNames = trainers.map((row) => (row.owner ? OWNER_NAME : contractorName(row)))
     if (trainer === 'eigenaar' && !trainers.some((row) => row.owner)) continue
     if (typeof trainer === 'number' && !trainers.some((row) => row.contractorId === trainer)) continue
@@ -220,7 +240,7 @@ export async function presenceReport(db, { from, to, dealerId = null, locationId
         status: state?.status ?? 'open',
         registeredAt: state?.registeredAt ?? null,
         trainer: state?.registeredBy ?? trainerNames.join(', '),
-        signature: state?.signature ?? null,
+        ...(withSignatures ? { signature: state?.signature ?? null } : { hasSignature: state?.hasSignature ?? false, signatureVersion: state?.version ?? null }),
         adjusted: state?.adjusted ?? false,
       }
     })
@@ -253,6 +273,16 @@ export async function undownloadedBefore(db, cutoff) {
     .from(presenceDays)
     .where(and(isNotNull(presenceDays.finalizedAt), lt(presenceDays.date, cutoff), sql`${presenceDays.pdfDownloadedAt} is null`))
   return row.count
+}
+
+// Signatures of several bookings as data URLs (for the dashboard): { bookingId: dataUrl }.
+export async function signaturesOf(db, bookingIds) {
+  if (bookingIds.length === 0) return {}
+  const rows = await db
+    .select({ bookingId: presence.bookingId, signature: presence.signature })
+    .from(presence)
+    .where(and(inArray(presence.bookingId, bookingIds), isNotNull(presence.signature)))
+  return Object.fromEntries(rows.filter((row) => /^data:image\/png;base64,/.test(row.signature)).map((row) => [row.bookingId, row.signature]))
 }
 
 // The signature of a booking as PNG bytes (for the dashboard), or null.

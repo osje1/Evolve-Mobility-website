@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import logo from '../assets/evolve-mobility-logo.png'
 import { api } from '../lib/apiClient.js'
 import usePrivatePageMeta from '../lib/usePrivatePageMeta.js'
+import { NAV_PAGES, prefetchPage, prefetchPages } from './pages.js'
 
 const NAV = [
   { to: '/beheer', label: 'Home', end: true },
@@ -25,6 +27,8 @@ async function logout() {
 
 function AdminLayout() {
   usePrivatePageMeta('Beheer | Evolve Mobility')
+  // The code of the other tabs is fetched in the background, so switching tabs only waits for data.
+  useEffect(() => prefetchPages(), [])
   return (
     <div className="flex min-h-screen flex-col bg-ink-50 supports-[height:100dvh]:min-h-dvh">
       <header className="bg-black text-white print:hidden">
@@ -48,6 +52,8 @@ function AdminLayout() {
                 <NavLink
                   to={item.to}
                   end={item.end}
+                  onPointerEnter={() => prefetchPage(NAV_PAGES[item.to])}
+                  onFocus={() => prefetchPage(NAV_PAGES[item.to])}
                   className={({ isActive }) =>
                     `block rounded-full px-4 py-2 text-sm font-medium focus-visible:ring-offset-black ${
                       isActive ? 'bg-white text-ink-950' : 'text-ink-200 hover:bg-white/10 hover:text-white'

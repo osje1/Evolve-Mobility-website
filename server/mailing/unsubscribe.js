@@ -12,7 +12,7 @@ export async function unsubscribeHash(db, hash, source, now) {
     await db.update(mailingUnsubscribes).set({ source: 'klacht' }).where(eq(mailingUnsubscribes.emailHash, hash))
   }
   const reason = source === 'klacht' ? 'klacht' : 'afgemeld'
-  const { rowCount } = await db.execute(sql`update mailing_klanten set gestopt_reden = ${reason}, gestopt_op = ${now},
+  const { rowCount } = await db.execute(sql`update mailing_klanten set gestopt_reden = ${reason}, gestopt_door = 'klant', gestopt_op = ${now},
     volgende_stap = null, volgende_verzending_op = null, bijgewerkt_op = ${now}
     where email_hash = ${hash} and (gestopt_reden is null or gestopt_reden in ('handmatig', 'onbruikbaar', 'afgemeld'))`)
   return { stopped: rowCount ?? 0 }

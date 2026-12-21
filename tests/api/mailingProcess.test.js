@@ -212,13 +212,17 @@ describe('what stops a series', () => {
     expect(await db.select().from(mailingUnsubscribes)).toHaveLength(1)
   })
 
-  it('a manual stop, and resuming continues with the next step', async () => {
+  it('a manual stop, and resuming continues with the next step from the moment of resuming', async () => {
     const customer = await invited()
     await admin('POST', `/klanten/${customer.id}/stoppen`)
     expect(await status(customer.id)).toBe('gestopt')
     expect((await cron()).data.sent).toBe(0)
     await admin('POST', `/klanten/${customer.id}/hervatten`)
     expect(await status(customer.id)).toBe('uitnodiging')
+    // The missed reminder is not sent at once: it is planned 7 days after resuming (Monday 8 February).
+    expect((await cron()).data.sent).toBe(0)
+    expect((await customerRow(customer.id)).nextSendAt.toISOString()).toBe('2027-02-15T09:00:00.000Z')
+    at('2027-02-15T09:15:00Z')
     expect((await cron()).data.sent).toBe(1)
   })
 

@@ -97,15 +97,24 @@ const filtersSchema = z
     status: z.string().optional(),
     lijst: z.string().optional(),
     zoek: z.string().max(100).optional(),
+    uitnodigingen: z.enum(['actief', 'gestopt', '']).optional(),
   })
   .partial()
 
-export const selectionSchema = z
-  .object({
-    ids: z.array(z.coerce.number().int().positive()).max(5000).optional(),
-    filters: filtersSchema.optional(),
-  })
-  .refine((value) => value.ids || value.filters, 'Selecteer eerst klanten.')
+const selectionFields = {
+  ids: z.array(z.coerce.number().int().positive()).max(5000).optional(),
+  filters: filtersSchema.optional(),
+}
+const hasSelection = (value) => value.ids || value.filters
+
+export const selectionSchema = z.object(selectionFields).refine(hasSelection, 'Selecteer eerst klanten.')
+
+// Hervat uitnodigingen. bevestigAfmelding: the admin confirmed that customers who unsubscribed themselves
+// asked to receive the invitations again.
+export const resumeSchema = z
+  .object({ ...selectionFields, bevestigAfmelding: z.boolean().optional() })
+  .refine(hasSelection, 'Selecteer eerst klanten.')
+export const resumeOneSchema = z.object({ bevestigAfmelding: z.boolean().optional() })
 
 export const templateSchema = z.object({
   subject: z.string({ error: 'Onderwerp is verplicht.' }),

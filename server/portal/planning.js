@@ -318,7 +318,7 @@ export async function cancelLocationDay(db, date, locationId, { explanation = nu
   const customerDelivery = { sent: 0, failed: 0 }
   for (const [index, bookingId] of bookingIds.entries()) {
     if (index > 0) await pause(mailGapMs())
-    const result = await sendBookingMail(db, bookingId, MAIL_TYPES.CANCELLATION)
+    const result = await sendBookingMail(db, bookingId, MAIL_TYPES.CANCELLATION, { now })
     if (result.ok) customerDelivery.sent += 1
     else customerDelivery.failed += 1
   }

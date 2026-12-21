@@ -2,7 +2,7 @@
 // Date, time, location, dealer, brand and status are kept for the administration. Signatures of the presence
 // registration are wiped as well.
 import { and, count, inArray, isNull, lt } from 'drizzle-orm'
-import { bookingEvents, bookings, presence } from '../../db/schema.js'
+import { bookingEvents, bookings, presence, sentMails } from '../../db/schema.js'
 import { addMonths, todayInAmsterdam } from '../../../shared/time.js'
 
 export function cleanupCutoff(months, now) {
@@ -48,6 +48,8 @@ export async function runCleanup(db, months, now) {
     if (rows.length) {
       // Signatures are personal data too; the presence status itself stays.
       await tx.update(presence).set({ signature: null }).where(inArray(presence.bookingId, rows.map((row) => row.id)))
+      // Mails in Verzonden carry the same personal data.
+      await tx.delete(sentMails).where(inArray(sentMails.bookingId, rows.map((row) => row.id)))
       await tx.insert(bookingEvents).values(rows.map((row) => ({ bookingId: row.id, actor: 'beheerder', type: 'geanonimiseerd' })))
     }
     return { months, cutoff, count: rows.length, ids: rows.map((row) => row.id) }

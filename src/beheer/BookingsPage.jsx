@@ -18,7 +18,7 @@ function BookingsPage() {
   const meta = useAdminData('/dealers')
 
   function setFilter(name, value) {
-    // Functional update: the delayed search must not undo a filter changed in the meantime.
+    // Builds on the current filters (see latestSetFilter for the delayed search).
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -34,11 +34,15 @@ function BookingsPage() {
   // Search waits until typing pauses.
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const searchTimer = useRef(null)
+  // The delayed search uses the setFilter of the latest render: an older one would put back the filters of
+  // that moment and undo a filter chosen while typing.
+  const latestSetFilter = useRef(setFilter)
+  latestSetFilter.current = setFilter
   useEffect(() => () => clearTimeout(searchTimer.current), [])
   function onSearch(value) {
     setSearch(value)
     clearTimeout(searchTimer.current)
-    searchTimer.current = setTimeout(() => setFilter('q', value.trim()), 300)
+    searchTimer.current = setTimeout(() => latestSetFilter.current('q', value.trim()), 300)
   }
 
   const dealers = meta.data?.dealers ?? []

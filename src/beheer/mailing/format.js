@@ -1,5 +1,5 @@
 // Display helpers for the mailing screens.
-import { formatDateMedium, formatInstant } from '../../../shared/time.js'
+import { formatDateMedium, formatInstant, todayInAmsterdam } from '../../../shared/time.js'
 
 // "Cupra Born, elektrisch, tenaamgesteld op 12 november 2026"
 export function rdwSummary(rdw) {
@@ -58,4 +58,17 @@ export function runSummaryText(run) {
   if (skipped.length) parts.push(`Overgeslagen: ${skipped.map(([reason, count]) => `${count} (${SKIP_TEXTS[reason] ?? reason})`).join(', ')}.`)
   if (run.stopped && STOP_TEXTS[run.stopped]) parts.push(STOP_TEXTS[run.stopped])
   return parts.join(' ')
+}
+
+const STOPPED_BY = {
+  handmatig: 'door u',
+  afgemeld: 'door de klant (afgemeld)',
+  klacht: 'door de klant (als spam gemeld)',
+}
+
+// "Uitnodigingen gestopt op 12 dec. 2026, door u", or null when the invitations are not stopped.
+export function stoppedText(customer) {
+  if (!customer?.invitationsStopped) return null
+  const on = customer.stoppedAt ? ` op ${formatDateMedium(todayInAmsterdam(new Date(customer.stoppedAt)))}` : ''
+  return `Uitnodigingen gestopt${on}, ${STOPPED_BY[customer.stopReason] ?? 'door u'}`
 }

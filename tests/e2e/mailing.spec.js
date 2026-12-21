@@ -9,6 +9,18 @@ const { mailingCustomers } = schema
 
 test.beforeEach(({ consoleGuard }) => consoleGuard.allow(/status of 40[19]/))
 
+// The six Mailing tabs (Overzicht, Klanten, Versturen, Verzonden, Templates, Instellingen).
+function tab(page, name) {
+  return page.getByRole('navigation', { name: 'Mailing onderdelen' }).getByRole('link', { name, exact: true })
+}
+
+// The counts per status are on Overzicht; afterwards back to Klanten.
+async function expectCount(page, status, value) {
+  await tab(page, 'Overzicht').click()
+  await expect(page.getByTestId(`aantal-${status}`)).toHaveText(value)
+  await tab(page, 'Klanten').click()
+}
+
 async function arrange(db) {
   const cupra = await createBrand(db, 'Cupra')
   const volkswagen = await createBrand(db, 'Volkswagen')
@@ -20,6 +32,9 @@ test('adding a customer: RDW summary, status Nieuw, duplicate plate refused', as
   await arrange(db)
   await loginAsAdmin(page, '/beheer/mailing')
   await expect(page.getByRole('heading', { level: 1, name: 'Mailing' })).toBeVisible()
+  // Mailing opens on Overzicht; the customers are under Klanten.
+  await expect(tab(page, 'Overzicht')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Klanten').click()
 
   await page.getByRole('button', { name: 'Klant toevoegen' }).click()
   const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Klant opslaan' }) })
@@ -39,7 +54,7 @@ test('adding a customer: RDW summary, status Nieuw, duplicate plate refused', as
   await expect(item).toContainText('CU-123-P')
   await expect(item).toContainText('anna.jansen@voorbeeld.nl')
   await expect(item).toContainText('Nieuw')
-  await expect(page.getByTestId('aantal-nieuw')).toHaveText('1')
+  await expectCount(page, 'nieuw', '1')
 
   // The same plate at the same dealer is refused.
   await page.getByRole('button', { name: 'Klant toevoegen' }).click()
@@ -54,16 +69,21 @@ test('adding a customer: RDW summary, status Nieuw, duplicate plate refused', as
   await item.getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Anna Jansen' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tijdlijn' })).toBeVisible()
-  await page.getByRole('button', { name: 'Reeks stoppen' }).click()
-  await expect(page.getByText('De reeks is gestopt.')).toBeVisible()
-  await expect(page.getByText('Handmatig gestopt')).toBeVisible()
-  await page.getByRole('button', { name: 'Reeks hervatten' }).click()
-  await expect(page.getByText('De reeks is hervat.')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop uitnodigingen' }).click()
+  await expect(page.getByText('Uitnodigingen gestopt. Deze klant krijgt geen uitnodiging of herinnering meer.')).toBeVisible()
+  await expect(page.getByText('Handmatig gestopt door u').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Hervat uitnodigingen' }).click()
+  const resume = page.getByRole('dialog', { name: 'Uitnodigingen hervatten' })
+  await expect(resume.getByTestId('hervat-aantal')).toHaveText('1')
+  await expect(resume.getByTestId('hervat-waarschuwing')).toHaveCount(0)
+  await resume.getByRole('button', { name: 'Hervat 1 klant' }).click()
+  await expect(page.getByText('Uitnodigingen hervat voor 1 klant.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop uitnodigingen' })).toBeVisible()
 })
 
 test('importing a list pasted from Excel: preview with errors and duplicates, names editable, nothing sent', async ({ page, db }) => {
   const { cupra, volkswagen, dealer } = await arrange(db)
-  await loginAsAdmin(page, '/beheer/mailing')
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
 
   await page.getByRole('button', { name: 'Importeren' }).click()
   await page.getByLabel('Naam van de lijst').fill('December')
@@ -109,7 +129,7 @@ test('importing a list pasted from Excel: preview with errors and duplicates, na
       ['Piet', 'Jansen', 'CU456P', cupra.id, 'December', null, null],
     ].sort(),
   )
-  await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
+  await expectCount(page, 'nieuw', '2')
 })
 
 test('templates: own text per brand with fallback to Standaard, live preview, test mail and reset', async ({ page, db }) => {
@@ -205,6 +225,7 @@ test('select and send: confirmation with count, skipped, template and example; d
   await loginAsAdmin(page, '/beheer/mailing')
   await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
   await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('1')
+  await tab(page, 'Klanten').click()
 
   const known = new Set((await readMails()).map((mail) => mail.id))
   await page.getByLabel(/Alles in deze filter selecteren/).check()
@@ -232,8 +253,8 @@ test('select and send: confirmation with count, skipped, template and example; d
 
   await dialog.getByRole('button', { name: 'Verstuur 2 uitnodigingen' }).dblclick()
   await expect(page.getByText('2 uitnodigingen in de wachtrij gezet. 2 mails verstuurd (naar het beheeradres, testomgeving).')).toBeVisible()
-  await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('3')
-  await expect(page.getByTestId('aantal-nieuw')).toHaveText('0')
+  await expectCount(page, 'uitnodiging', '3')
+  await expectCount(page, 'nieuw', '0')
   // Real sends carry an idempotency key; the test mail to self does not. Exactly one per customer.
   const realSends = async () => (await readMails()).filter((mail) => !known.has(mail.id) && mail.idempotencyKey && /Beste (Anna|Bert),/.test(mail.text))
   await expect.poll(async () => (await realSends()).length).toBe(2)
@@ -253,18 +274,22 @@ test('select and send: confirmation with count, skipped, template and example; d
   // Status filter and the log.
   await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption({ label: 'Uitnodiging verstuurd' })
   await expect(page.getByText('3 klanten', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Verzendlog' }).click()
+  // The send log is part of Versturen; the old address still leads there.
+  await tab(page, 'Versturen').click()
   const log = page.getByRole('list', { name: 'Verzendlog' })
   await expect(log.getByRole('listitem')).toHaveCount(2)
   await expect(log).toContainText('Uitnodiging: Uw training voor uw Cupra')
   await expect(log.getByText('Test', { exact: true })).toHaveCount(2)
+  await page.goto('/beheer/mailing/log')
+  await expect(page).toHaveURL(/\/beheer\/mailing\/versturen#verzendlog$/)
+  await expect(page.getByRole('list', { name: 'Verzendlog' }).getByRole('listitem')).toHaveCount(2)
 })
 
 test('reminders with the test clock, settings and the emergency stop', async ({ page, db }) => {
   const { cupra, dealer } = await arrange(db)
   await makeMailingTemplatesSendable(db)
   const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
-  await loginAsAdmin(page, '/beheer/mailing')
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
   try {
     await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
     await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
@@ -272,7 +297,7 @@ test('reminders with the test clock, settings and the emergency stop', async ({ 
     await expect(page.getByText('1 uitnodiging in de wachtrij gezet. 1 mail verstuurd')).toBeVisible()
 
     // Settings: the explanation, and a shorter interval for reminder 1.
-    await page.getByRole('link', { name: 'Instellingen' }).click()
+    await tab(page, 'Instellingen').click()
     await expect(page.getByTestId('interval-uitleg')).toHaveText(
       'Een gewijzigd aantal dagen geldt voor elke herinnering die nog niet is verstuurd, gerekend vanaf de laatst verstuurde mail.',
     )
@@ -284,7 +309,7 @@ test('reminders with the test clock, settings and the emergency stop', async ({ 
     await page.getByRole('button', { name: 'Mailing pauzeren' }).click()
     await expect(page.getByText('Mailing is gepauzeerd. Er gaan geen mails uit')).toBeVisible()
     await setClock(page, new Date(Date.now() + 8 * 86400000).toISOString())
-    await page.getByRole('link', { name: 'Klanten' }).click()
+    await tab(page, 'Klanten').click()
     await page.getByRole('button', { name: 'Nu verwerken' }).click()
     await expect(page.getByText('Mailing is gepauzeerd, er is niets verstuurd.')).toBeVisible()
 
@@ -292,7 +317,7 @@ test('reminders with the test clock, settings and the emergency stop', async ({ 
     await expect(page.getByText('Mailing is hervat.')).toBeVisible()
     await page.getByRole('button', { name: 'Nu verwerken' }).click()
     await expect(page.getByText('1 mail verstuurd (naar het beheeradres, testomgeving).')).toBeVisible()
-    await expect(page.getByTestId('aantal-herinnering_1')).toHaveText('1')
+    await expectCount(page, 'herinnering_1', '1')
 
     await page.goto(`/beheer/mailing/klanten/${customer.id}`)
     await expect(page.getByText('Herinnering 1: Verstuurd (testomgeving, naar het beheeradres)')).toBeVisible()
@@ -307,7 +332,7 @@ test('unsubscribing through the link in a sent mail: opening changes nothing, th
   const { cupra, dealer } = await arrange(db)
   await makeMailingTemplatesSendable(db)
   const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
-  await loginAsAdmin(page, '/beheer/mailing')
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
   const known = new Set((await readMails()).map((mail) => mail.id))
   await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
   await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
@@ -324,6 +349,7 @@ test('unsubscribing through the link in a sent mail: opening changes nothing, th
   expect(await db.select().from(schema.mailingUnsubscribes)).toHaveLength(0)
   await page.getByRole('button', { name: 'Afmelden' }).click()
   await expect(page.getByText('U bent afgemeld.')).toBeVisible()
+  await expect(page.getByText('geen uitnodigingen of herinneringen meer')).toBeVisible()
   expect(await db.select().from(schema.mailingUnsubscribes)).toHaveLength(1)
   // Opening the link again shows that it is done.
   await page.reload()
@@ -332,8 +358,16 @@ test('unsubscribing through the link in a sent mail: opening changes nothing, th
   await expect(page.getByText('Deze afmeldlink is niet geldig.')).toBeVisible()
 
   await page.goto(`/beheer/mailing/klanten/${customer.id}`)
-  await expect(page.getByText('Afgemeld via de link in de mail')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reeks hervatten' })).toHaveCount(0)
+  await expect(page.getByText('Afgemeld via de link in de mail, door de klant zelf').first()).toBeVisible()
+  // Resuming is only possible after the warning and the mandatory tick.
+  await page.getByRole('button', { name: 'Hervat uitnodigingen' }).click()
+  const resume = page.getByRole('dialog', { name: 'Uitnodigingen hervatten' })
+  await expect(resume.getByTestId('hervat-waarschuwing')).toContainText('zich zelf afgemeld')
+  await expect(resume.getByRole('button', { name: 'Hervatten' })).toBeDisabled()
+  await resume.getByLabel('De klant heeft zelf gevraagd weer uitnodigingen te ontvangen').check()
+  await resume.getByRole('button', { name: 'Hervat 1 klant' }).click()
+  await expect(page.getByText('Uitnodigingen hervat voor 1 klant.')).toBeVisible()
+  expect(await db.select().from(schema.mailingUnsubscribes)).toHaveLength(0)
 })
 
 test('removing a list on the Opruimen page, after confirmation', async ({ page, db, consoleGuard }) => {
@@ -358,11 +392,11 @@ test('a booking through the real customer page: a plate from the list is approve
   const date = futureDate(6)
   await createDay(db, { date, locationId: location.id })
   const customer = await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Jan', lastName: 'de Vries', email: 'jan@voorbeeld.nl', licensePlate: 'AB123C', list: 'December' })
-  await loginAsAdmin(page, '/beheer/mailing')
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
   await page.getByRole('checkbox', { name: 'Selecteer Jan de Vries' }).check()
   await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Verstuur 1 uitnodiging' }).click()
-  await expect(page.getByTestId('aantal-uitnodiging')).toHaveText('1')
+  await expectCount(page, 'uitnodiging', '1')
 
   // The customer books through the link, in a separate browser context.
   const customerContext = await browser.newContext()
@@ -389,7 +423,7 @@ test('a booking through the real customer page: a plate from the list is approve
 
   await expect.poll(async () => (await db.select().from(schema.bookings)).map((row) => row.status).sort()).toEqual(['goedgekeurd', 'te_controleren'])
   await page.goto(`/beheer/mailing/klanten/${customer.id}`)
-  // The status badge of the customer (the count tile at the top also says Ingepland).
+  // The status badge of the customer.
   await expect(page.locator('span.rounded-full', { hasText: /^Ingepland$/ })).toBeVisible()
   await expect(page.getByText('Geen, de klant heeft een afspraak ingepland.')).toBeVisible()
   await page.goto('/beheer/te-controleren')
@@ -404,7 +438,7 @@ test('removing customers to Recent verwijderd and putting them back; the invitat
   await makeMailingTemplatesSendable(db)
   await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P', rdwStatus: 'gevonden', rdwBrand: 'CUPRA', rdwModel: 'BORN' })
   await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Bert', email: 'bert@voorbeeld.nl', licensePlate: 'CU456P' })
-  await loginAsAdmin(page, '/beheer/mailing')
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
 
   // The invitation opens with the brand and model of the customer.
   await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
@@ -420,7 +454,7 @@ test('removing customers to Recent verwijderd and putting them back; the invitat
   await confirm.getByRole('button', { name: 'Verwijderen' }).click()
   await expect(page.getByText('1 klant verwijderd. Terugzetten kan 30 dagen onder Recent verwijderd.')).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Selecteer Anna Test' })).toHaveCount(0)
-  await expect(page.getByTestId('aantal-nieuw')).toHaveText('1')
+  await expectCount(page, 'nieuw', '1')
 
   // Recent verwijderd: shows when she goes for good, and puts her back.
   await page.getByRole('link', { name: 'Recent verwijderd (1)' }).click()
@@ -433,7 +467,7 @@ test('removing customers to Recent verwijderd and putting them back; the invitat
   await expect(page.getByText('Er staan geen verwijderde klanten klaar.')).toBeVisible()
   await page.getByRole('link', { name: 'Terug naar klanten' }).click()
   await expect(page.getByRole('checkbox', { name: 'Selecteer Anna Test' })).toBeVisible()
-  await expect(page.getByTestId('aantal-nieuw')).toHaveText('2')
+  await expectCount(page, 'nieuw', '2')
 
   // Remove Bert and then delete him for good by hand, after a confirmation.
   await page.getByRole('checkbox', { name: 'Selecteer Bert Test' }).check()
@@ -448,4 +482,119 @@ test('removing customers to Recent verwijderd and putting them back; the invitat
   await expect(page.getByText('1 klant definitief verwijderd.')).toBeVisible()
   await expect(page.getByText('Er staan geen verwijderde klanten klaar.')).toBeVisible()
   expect(await db.select().from(schema.mailingCustomers).where(eq(schema.mailingCustomers.email, 'bert@voorbeeld.nl'))).toHaveLength(0)
+})
+
+test('Verzonden: the mail exactly as sent, search and filter, to the customer and stopping from there', async ({ page, db, consoleGuard }) => {
+  // The trace recorder of Playwright tries to run a script in the closed mail frame, which the frame blocks.
+  // Without the recorder (a real browser) opening the mail gives no message at all.
+  consoleGuard.allow(/Blocked script execution in .*\/api\/beheer\/mailing\/verzonden\/\d+\/html/)
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Anna', lastName: 'Jansen', email: 'anna@voorbeeld.nl', licensePlate: 'CU123P' })
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Bert', lastName: 'Bakker', email: 'bert@voorbeeld.nl', licensePlate: 'CU456P' })
+  await loginAsAdmin(page, '/beheer/mailing/verzonden')
+  await expect(page.getByText('Er zijn de afgelopen maand geen mails naar klanten verstuurd.')).toBeVisible()
+
+  const known = new Set((await readMails()).map((mail) => mail.id))
+  await tab(page, 'Klanten').click()
+  await page.getByRole('checkbox', { name: 'Selecteer Anna Jansen' }).check()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Verstuur 1 uitnodiging' }).click()
+  await expect(page.getByText('1 uitnodiging in de wachtrij gezet.')).toBeVisible()
+  const sent = await latestMail((item) => !known.has(item.id) && item.idempotencyKey && item.text.includes('Beste Anna,'))
+
+  // At once in Verzonden, newest first, with name, address, subject, kind and status.
+  await tab(page, 'Verzonden').click()
+  const list = page.getByRole('list', { name: 'Verzonden mails' })
+  await expect(list.getByRole('listitem')).toHaveCount(1)
+  const row = list.getByRole('listitem').first()
+  await expect(row).toContainText('Anna Jansen')
+  await expect(row).toContainText('anna@voorbeeld.nl')
+  await expect(row).toContainText(sent.subject)
+  await expect(row).toContainText('Uitnodiging')
+  await expect(row).toContainText('Verzonden')
+  await expect(page.getByText(/Mails worden een maand\s+bewaard\./)).toBeVisible()
+
+  // Search and filters.
+  await page.getByLabel('Zoeken op naam, e-mail of onderwerp').fill('bert')
+  await expect(page.getByText('Geen mails gevonden.')).toBeVisible()
+  await page.getByLabel('Zoeken op naam, e-mail of onderwerp').fill('anna@')
+  await expect(list.getByRole('listitem')).toHaveCount(1)
+  await page.getByLabel('Zoeken op naam, e-mail of onderwerp').fill('')
+  await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Mislukt' })
+  await expect(page.getByText('Geen mails gevonden.')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Alle' })
+
+  // The mail itself, exactly as it was sent.
+  await row.getByRole('link').click()
+  await expect(page.getByRole('heading', { name: sent.subject })).toBeVisible()
+  const content = page.frameLocator('iframe[title="Inhoud van de mail"]')
+  await expect(content.getByText('Beste Anna,')).toBeVisible()
+  await page.getByText('Tekstversie').click()
+  await expect(page.locator('pre')).toContainText('Beste Anna,')
+  // Long links in the text version do not make the page wider than the screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+  // Stop the invitations from here, then to the customer.
+  await page.getByRole('button', { name: 'Stop uitnodigingen' }).click()
+  await expect(page.getByText('Uitnodigingen gestopt. Deze klant krijgt geen uitnodiging of herinnering meer.')).toBeVisible()
+  await expect(page.getByTestId('gestopt-label')).toContainText('Uitnodigingen gestopt op')
+  await page.getByRole('link', { name: 'Naar klant' }).click()
+  await expect(page.getByRole('heading', { name: 'Anna Jansen' })).toBeVisible()
+  await expect(page.getByText('Handmatig gestopt door u').first()).toBeVisible()
+})
+
+test('stop and resume invitations in bulk: label with date, filters, send window counts the stopped, fresh counts', async ({ page, db }) => {
+  const { cupra, dealer } = await arrange(db)
+  await makeMailingTemplatesSendable(db)
+  for (const [firstName, plate] of [['Anna', 'CU111P'], ['Bert', 'CU222P'], ['Cees', 'CU333P']]) {
+    await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName, email: `${firstName.toLowerCase()}@voorbeeld.nl`, licensePlate: plate })
+  }
+  await loginAsAdmin(page, '/beheer/mailing/klanten')
+
+  await page.getByRole('checkbox', { name: 'Selecteer Anna Test' }).check()
+  await page.getByRole('checkbox', { name: 'Selecteer Bert Test' }).check()
+  await page.getByRole('button', { name: 'Stop uitnodigingen' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Uitnodigingen stoppen voor 2 klanten?' })
+  await expect(confirm).toContainText('de bevestiging van de afspraak gewoon uit')
+  await confirm.getByRole('button', { name: 'Stop uitnodigingen' }).click()
+  await expect(page.getByText('Uitnodigingen gestopt voor 2 klanten.')).toBeVisible()
+  const anna = page.getByRole('listitem').filter({ hasText: 'Anna Test' })
+  await expect(anna.getByTestId('gestopt-label')).toHaveText(/^Uitnodigingen gestopt op .*\d{4}, door u$/)
+
+  // Filters.
+  const invitations = page.getByRole('combobox', { name: 'Uitnodigingen', exact: true })
+  await invitations.selectOption({ label: 'Uitnodigingen gestopt' })
+  await expect(page.getByRole('checkbox', { name: /^Selecteer / })).toHaveCount(2)
+  await invitations.selectOption({ label: 'Uitnodigingen actief' })
+  await expect(page.getByRole('checkbox', { name: /^Selecteer / })).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: 'Selecteer Cees Test' })).toBeVisible()
+  await invitations.selectOption({ label: 'Alle' })
+
+  // The send window says how many are skipped because they are stopped.
+  await page.getByLabel(/Alles in deze filter selecteren/).check()
+  await expect(page.getByText('3 klanten geselecteerd')).toBeVisible()
+  await page.getByRole('button', { name: 'Uitnodiging versturen' }).click()
+  const send = page.getByRole('dialog', { name: 'Uitnodiging versturen' })
+  await expect(send.getByTestId('verzend-aantal')).toHaveText('1')
+  await expect(send.getByTestId('verzend-gestopt')).toHaveText('2 klanten worden overgeslagen omdat de uitnodigingen gestopt zijn.')
+  await send.getByRole('button', { name: 'Terug' }).click()
+
+  // Resume all in the filter: the two stopped ones.
+  await page.getByRole('button', { name: 'Hervat uitnodigingen' }).click()
+  const resume = page.getByRole('dialog', { name: 'Uitnodigingen hervatten' })
+  await expect(resume.getByTestId('hervat-aantal')).toHaveText('2')
+  await expect(resume).toContainText('Gemiste herinneringen worden niet ingehaald.')
+  await resume.getByRole('button', { name: 'Hervat 2 klanten' }).click()
+  await expect(page.getByText('Uitnodigingen hervat voor 2 klanten. 1 klant was niet gestopt.')).toBeVisible()
+  await expect(page.getByTestId('gestopt-label')).toHaveCount(0)
+
+  // Fresh data: a change made elsewhere shows at once when a tab is opened again.
+  await tab(page, 'Overzicht').click()
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('3')
+  await createMailingCustomer(db, { dealerId: dealer.id, brandId: cupra.id, firstName: 'Dirk', email: 'dirk@voorbeeld.nl', licensePlate: 'CU444P' })
+  await tab(page, 'Klanten').click()
+  await expect(page.getByRole('checkbox', { name: 'Selecteer Dirk Test' })).toBeVisible()
+  await tab(page, 'Overzicht').click()
+  await expect(page.getByTestId('aantal-nieuw')).toHaveText('4')
 })

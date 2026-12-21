@@ -194,6 +194,11 @@ const SendDialog = forwardRef(function SendDialog({ selection, onSent }, ref) {
                 <strong data-testid="verzend-aantal">{preview.eligible}</strong> van de {preview.total} geselecteerde {preview.total === 1 ? 'klant krijgt' : 'klanten krijgen'} de
                 uitnodiging.
               </p>
+              {preview.stoppedSkipped > 0 && (
+                <p className="font-medium text-ink-900" data-testid="verzend-gestopt">
+                  {preview.stoppedSkipped} {preview.stoppedSkipped === 1 ? 'klant wordt' : 'klanten worden'} overgeslagen omdat de uitnodigingen gestopt zijn.
+                </p>
+              )}
               {preview.skipped.length > 0 && (
                 <div>
                   <p className="font-medium text-ink-900">Overgeslagen:</p>

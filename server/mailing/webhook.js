@@ -55,7 +55,7 @@ export async function handleWebhookEvent(db, event, now) {
   // A temporary bounce (mailbox full and the like) does not stop the series. A hard bounce stops every
   // customer row with this address.
   if (type === 'email.bounced' && bounceType !== 'permanent') return { handled: false }
-  await db.execute(sql`update mailing_klanten set gestopt_reden = 'onbruikbaar', gestopt_op = ${now}, volgende_stap = null,
+  await db.execute(sql`update mailing_klanten set gestopt_reden = 'onbruikbaar', gestopt_door = 'systeem', gestopt_op = ${now}, volgende_stap = null,
     volgende_verzending_op = null, bijgewerkt_op = ${now}
     where email_hash = ${send.emailHash} and gestopt_reden is null`)
   await db.update(mailingSends).set({ error: type === 'email.suppressed' ? 'onderdrukt' : 'bounce' }).where(eq(mailingSends.id, send.id))

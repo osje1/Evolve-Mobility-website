@@ -23,6 +23,7 @@ import { logError, logInfo } from '../lib/log.js'
 import { bookedByEmail, bookedByPlate, customerTemplateValues, dealerLink, loadSettings, loadTemplates, resolveTemplate } from './common.js'
 import { mailingTarget, processingAllowed } from './delivery.js'
 import { buildMailingMail, unsubscribeUrls } from './render.js'
+import { recordSentMail } from './sentMails.js'
 
 const LOCK_KEY = 72430001
 const BATCH_SIZE = 10
@@ -44,7 +45,7 @@ export async function sentToday(db, today) {
 
 // Customers whose address was unsubscribed get the stop reason, also when they were added later.
 async function applyUnsubscribes(tx, now) {
-  await tx.execute(sql`update mailing_klanten k set gestopt_reden = 'afgemeld', gestopt_op = ${now}, volgende_stap = null,
+  await tx.execute(sql`update mailing_klanten k set gestopt_reden = 'afgemeld', gestopt_door = 'klant', gestopt_op = ${now}, volgende_stap = null,
     volgende_verzending_op = null, bijgewerkt_op = ${now}
     where (k.gestopt_reden is null or k.gestopt_reden in ('handmatig', 'onbruikbaar'))
     and exists (select 1 from mailing_afmeldingen a where a.email_hash = k.email_hash)`)
@@ -208,7 +209,7 @@ async function deliver(db, item, { now, settings }) {
   const { sendId, retry } = item
   try {
     const { rows } = await db.execute(sql`
-      select v.*, k.email, d.naam as dealer_naam
+      select v.*, k.email, k.voornaam, k.achternaam, d.naam as dealer_naam
       from mailing_verzendingen v join mailing_klanten k on k.id = v.klant_id join dealers d on d.id = k.dealer_id
       where v.id = ${sendId}`)
     const send = rows[0]
@@ -236,14 +237,34 @@ async function deliver(db, item, { now, settings }) {
       { subject: send.onderwerp, body: send.tekst, buttonText: send.knoptekst, link: send.link },
       { dealerName: send.dealer_naam, unsubscribe: unsubscribeUrls(send.email_hash) },
     )
-    const result = await sendMail({
+    const message = {
       ...mail,
       to: target.to,
       subject: `${target.subjectPrefix}${mail.subject}`,
       from: MAILING_FROM,
       replyTo: MAILING_REPLY_TO,
       idempotencyKey: `mailing-${sendId}`,
-    })
+    }
+    const result = await sendMail(message)
+    // Verzonden: the mail exactly as sent, also when it was refused. Without an answer the row stays
+    // "bezig" and is recorded when a later run settles it.
+    const record = (status, error = null) =>
+      recordSentMail(db, {
+        kind: send.stap,
+        status,
+        recipientEmail: send.email,
+        recipientName: [send.voornaam, send.achternaam].filter(Boolean).join(' '),
+        sender: MAILING_FROM,
+        replyTo: MAILING_REPLY_TO,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        sentAt: now,
+        redirected: target.redirected,
+        error,
+        customerId: send.klant_id,
+        sendId,
+      })
 
     if (result.ok) {
       const next = afterSend(send.stap, now, settings)
@@ -257,6 +278,7 @@ async function deliver(db, item, { now, settings }) {
           .set({ lastStep: send.stap, lastSentAt: now, nextStep: next.nextStep, nextSendAt: next.nextSendAt, updatedAt: now })
           .where(and(eq(mailingCustomers.id, send.klant_id), eq(mailingCustomers.nextStep, send.stap)))
       })
+      await record('verzonden')
       return { kind: 'sent', step: send.stap, redirected: target.redirected }
     }
     if (result.outcome === 'unknown') {
@@ -267,15 +289,19 @@ async function deliver(db, item, { now, settings }) {
     }
     if (SERVICE_PROBLEM.has(result.status) || result.error === 'resend_no_api_key') {
       // Says nothing about an earlier attempt of a retry: that row stays "bezig".
-      if (!retry) await db.update(mailingSends).set({ status: 'mislukt', error: result.error }).where(eq(mailingSends.id, sendId))
+      if (!retry) {
+        await db.update(mailingSends).set({ status: 'mislukt', error: result.error }).where(eq(mailingSends.id, sendId))
+        await record('mislukt', result.error)
+      }
       return { kind: 'service', error: result.error }
     }
     await db.update(mailingSends).set({ status: 'mislukt', error: result.error }).where(eq(mailingSends.id, sendId))
+    await record('mislukt', result.error)
     // 422: Resend refused this message (in practice the recipient address). Customer stops.
     if (result.status === 422) {
       await db
         .update(mailingCustomers)
-        .set({ stopReason: 'onbruikbaar', stoppedAt: now, nextStep: null, nextSendAt: null, updatedAt: now })
+        .set({ stopReason: 'onbruikbaar', stoppedBy: 'systeem', stoppedAt: now, nextStep: null, nextSendAt: null, updatedAt: now })
         .where(eq(mailingCustomers.id, send.klant_id))
       return { kind: 'permanent', error: result.error, customerId: send.klant_id, step: send.stap }
     }
@@ -300,7 +326,7 @@ async function undoStreak(db, streak, now) {
   for (const item of streak.filter((entry) => entry.kind === 'permanent')) {
     await db
       .update(mailingCustomers)
-      .set({ stopReason: null, stoppedAt: null, nextStep: item.step, nextSendAt: now, updatedAt: now })
+      .set({ stopReason: null, stoppedBy: null, stoppedAt: null, nextStep: item.step, nextSendAt: now, updatedAt: now })
       .where(and(eq(mailingCustomers.id, item.customerId), eq(mailingCustomers.stopReason, 'onbruikbaar')))
   }
 }
